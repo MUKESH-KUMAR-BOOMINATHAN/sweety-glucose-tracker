@@ -71,3 +71,16 @@ Make sure `TEST_DATABASE_URL` is set in `server/.env` (see `.env.example`).
 | Date not in the future | Date cannot be in the future. | 400 |
 | Max 4 readings per day | You can add only 4 readings per day. | 409 |
 | One reading per slot per day | You already have an After lunch reading for this date. | 409 |
+
+## API: reports (login required)
+
+`GET /api/reports?date=YYYY-MM-DD` (date defaults to today; it cannot be in the future).
+
+| Report | Date range (example: selected date 15 Oct 2026) |
+|---|---|
+| `daily` | the selected date: 15 Oct 2026 (also lists each reading with its slot) |
+| `monthToDate` | 1st of the month to the selected date: 1 Oct - 15 Oct 2026 |
+| `previousMonth` | the whole calendar month before: 1 Sep - 30 Sep 2026 |
+
+Each report has `stats`: `{ count, highest, lowest, average }`. The average is rounded to 1 decimal.
+With no readings, `count` is `0` and the other three are `null` (the UI shows an empty state).
