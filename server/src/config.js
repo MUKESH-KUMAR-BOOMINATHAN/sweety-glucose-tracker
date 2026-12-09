@@ -1,13 +1,14 @@
 require('dotenv').config();
 
-const required = ['DATABASE_URL', 'JWT_SECRET'];
+const isTest = process.env.NODE_ENV === 'test';
+
+// In tests we must have a dedicated test database, so we never fall back to the dev one.
+const required = ['JWT_SECRET', isTest ? 'TEST_DATABASE_URL' : 'DATABASE_URL'];
 const missing = required.filter((key) => !process.env[key]);
 if (missing.length > 0) {
   console.error(`Missing required environment variables: ${missing.join(', ')}`);
   process.exit(1);
 }
-
-const isTest = process.env.NODE_ENV === 'test';
 
 module.exports = {
   env: process.env.NODE_ENV || 'development',

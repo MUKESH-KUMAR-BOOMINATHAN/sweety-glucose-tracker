@@ -34,10 +34,15 @@ async function migrate() {
   }
 }
 
-migrate()
-  .then(() => console.log('Migrations up to date.'))
-  .catch((err) => {
-    console.error('Migration failed:', err.message);
-    process.exitCode = 1;
-  })
-  .finally(() => pool.end());
+module.exports = { migrate };
+
+// Run directly with `npm run migrate`; importing this file (e.g. from tests) does not run it.
+if (require.main === module) {
+  migrate()
+    .then(() => console.log('Migrations up to date.'))
+    .catch((err) => {
+      console.error('Migration failed:', err.message);
+      process.exitCode = 1;
+    })
+    .finally(() => pool.end());
+}
