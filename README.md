@@ -14,3 +14,16 @@ docker compose up -d db      # start PostgreSQL on localhost:5432
 docker compose ps            # wait until the db service is "healthy"
 docker compose down          # stop (data is kept in a volume)
 ```
+
+## Server setup
+
+```bash
+cd server
+npm install
+cp .env.example .env         # then edit values (set a real JWT_SECRET)
+npm run migrate              # creates the tables (safe to run repeatedly)
+npm run dev                  # API on http://localhost:4000, check /api/health
+```
+
+To migrate the test database as well: `NODE_ENV=test npm run migrate`
+(on Windows PowerShell: `$env:NODE_ENV="test"; npm run migrate`).
