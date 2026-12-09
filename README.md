@@ -27,3 +27,15 @@ npm run dev                  # API on http://localhost:4000, check /api/health
 
 To migrate the test database as well: `NODE_ENV=test npm run migrate`
 (on Windows PowerShell: `$env:NODE_ENV="test"; npm run migrate`).
+
+## API: authentication
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Create an account `{ name, email, password }`, logs the user in (201) |
+| POST | `/api/auth/login` | Log in `{ email, password }`, sets an httpOnly cookie (200) |
+| POST | `/api/auth/logout` | Clears the cookie (204) |
+| GET | `/api/auth/me` | Current user, or 401 if not logged in |
+
+Errors always look like `{ "error": { "message": "...", "field": "email" } }`.
+Passwords are hashed with bcrypt; the login token is a JWT stored in an httpOnly cookie.
