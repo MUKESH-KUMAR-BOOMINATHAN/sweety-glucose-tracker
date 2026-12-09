@@ -39,3 +39,15 @@ To migrate the test database as well: `NODE_ENV=test npm run migrate`
 
 Errors always look like `{ "error": { "message": "...", "field": "email" } }`.
 Passwords are hashed with bcrypt; the login token is a JWT stored in an httpOnly cookie.
+
+## Running the tests
+
+Tests use a **separate database** (`sweety_test`, created by the Docker init script), so they never touch your real data.
+
+```bash
+docker compose up -d db      # database must be running
+cd server
+npm test                     # migrates the test DB, then runs all unit + integration tests
+```
+
+Make sure `TEST_DATABASE_URL` is set in `server/.env` (see `.env.example`).
