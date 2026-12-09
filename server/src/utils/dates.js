@@ -24,4 +24,32 @@ function isFutureDate(value, timeZone = config.timezone) {
   return value > todayInTz(timeZone);
 }
 
-module.exports = { todayInTz, isValidDate, isFutureDate };
+const pad = (n) => String(n).padStart(2, '0');
+
+// Format a UTC-based Date as 'YYYY-MM-DD'. UTC getters keep the server's own time zone
+// from shifting the result.
+const formatUtc = (date) =>
+  `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+
+// The three report ranges for a selected date (all inclusive):
+//   daily          the selected date itself
+//   monthToDate    the 1st of that month up to the selected date
+//   previousMonth  the whole calendar month before the selected date's month
+function getReportRanges(selectedDate) {
+  const [year, month] = selectedDate.split('-').map(Number); // month is 1-12
+
+  // Date.UTC months are 0-based, so `month - 1` is this month and `month - 2` the previous one.
+  // Out-of-range months roll over by themselves: month index -1 becomes December of last year.
+  const previousStart = new Date(Date.UTC(year, month - 2, 1));
+  // Day 0 of a month means "the day before the 1st", i.e. the last day of the previous month.
+  // This handles 28/29/30/31-day months and leap years without a lookup table.
+  const previousEnd = new Date(Date.UTC(year, month - 1, 0));
+
+  return {
+    daily: { from: selectedDate, to: selectedDate },
+    monthToDate: { from: `${year}-${pad(month)}-01`, to: selectedDate },
+    previousMonth: { from: formatUtc(previousStart), to: formatUtc(previousEnd) },
+  };
+}
+
+module.exports = { todayInTz, isValidDate, isFutureDate, getReportRanges };
