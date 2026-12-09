@@ -4,7 +4,7 @@ const { pool } = require('../db/pool');
 const config = require('../config');
 const AppError = require('../utils/AppError');
 
-const BCRYPT_COST = 10;
+const BCRYPT_COST = config.bcryptCost;
 const TOKEN_TTL_SECONDS = 24 * 60 * 60; // 1 day
 
 // Compared against when the email is unknown, so "no such user" and "wrong password"

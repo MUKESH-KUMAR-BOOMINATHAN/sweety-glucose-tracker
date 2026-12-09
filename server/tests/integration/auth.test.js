@@ -33,7 +33,7 @@ describe('POST /api/auth/register', () => {
     const { rows } = await pool.query('SELECT password_hash FROM users');
 
     expect(rows[0].password_hash).not.toBe(defaultUser.password);
-    expect(rows[0].password_hash).toMatch(/^\$2[aby]\$10\$/);
+    expect(rows[0].password_hash).toMatch(/^\$2[aby]\$\d{2}\$/); // bcrypt format
   });
 
   test('normalises the email (trim + lowercase)', async () => {

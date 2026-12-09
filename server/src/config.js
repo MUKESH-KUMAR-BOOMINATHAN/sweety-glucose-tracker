@@ -15,6 +15,9 @@ module.exports = {
   port: Number(process.env.PORT) || 4000,
   databaseUrl: isTest ? process.env.TEST_DATABASE_URL : process.env.DATABASE_URL,
   jwtSecret: process.env.JWT_SECRET,
+  // bcrypt is slow on purpose (that is its security). Tests create many users, so use the
+  // minimum cost there; real runs use 10.
+  bcryptCost: isTest ? 4 : 10,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   timezone: process.env.APP_TIMEZONE || 'Asia/Kolkata',
 };
