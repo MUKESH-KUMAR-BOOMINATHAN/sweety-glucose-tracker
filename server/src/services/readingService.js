@@ -115,4 +115,4 @@ async function remove(userId, id) {
   if (result.rowCount === 0) throw new AppError(404, 'Reading not found.');
 }
 
-module.exports = { list, create, update, remove };
+module.exports = { list, create, update, remove, toReading, SLOT_ORDER_SQL };

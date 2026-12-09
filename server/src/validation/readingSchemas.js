@@ -73,4 +73,4 @@ function parseId(raw) {
   return Number(raw);
 }
 
-module.exports = { parseReading, parseListQuery, parseId };
+module.exports = { parseReading, parseListQuery, parseId, dateField: date };
