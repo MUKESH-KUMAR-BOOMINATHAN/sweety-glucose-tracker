@@ -5,6 +5,7 @@ const cookieParser = require('cookie-parser');
 const config = require('./config');
 const healthRoutes = require('./routes/health');
 const authRoutes = require('./routes/auth');
+const readingRoutes = require('./routes/readings');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -16,6 +17,7 @@ app.use(cookieParser());
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/readings', readingRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: { message: 'Route not found.' } });

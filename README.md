@@ -51,3 +51,23 @@ npm test                     # migrates the test DB, then runs all unit + integr
 ```
 
 Make sure `TEST_DATABASE_URL` is set in `server/.env` (see `.env.example`).
+
+## API: readings (login required)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/readings?page=1&limit=20&from=&to=` | Your readings, newest day first (paginated; `from`/`to` optional `YYYY-MM-DD`) |
+| POST | `/api/readings` | Create `{ date, slot, value }` (201) |
+| PUT | `/api/readings/:id` | Update your reading (200) |
+| DELETE | `/api/readings/:id` | Delete your reading (204) |
+
+`slot` is one of `morning_fasting`, `after_breakfast`, `after_lunch`, `after_dinner`.
+`value` is a whole number from 40 to 600 (mg/dl). A reading that belongs to someone else returns 404.
+
+| Rule | Message | Status |
+|---|---|---|
+| Value required | Please enter a glucose value. | 400 |
+| Whole number 40-600 | Value must be between 40 and 600 mg/dl. | 400 |
+| Date not in the future | Date cannot be in the future. | 400 |
+| Max 4 readings per day | You can add only 4 readings per day. | 409 |
+| One reading per slot per day | You already have an After lunch reading for this date. | 409 |
