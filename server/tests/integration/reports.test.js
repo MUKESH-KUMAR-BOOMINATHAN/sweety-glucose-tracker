@@ -111,8 +111,12 @@ describe('GET /api/reports: the 15 Oct 2026 example', () => {
     expect(body.monthToDate.stats).toEqual({ count: 4, highest: 200, lowest: 90, average: 137.5 });
     expect(body.previousMonth.stats.count).toBe(3);
 
+    // The list of readings must not leak another user's data either.
+    expect(body.daily.readings.map((r) => r.value)).toEqual([90, 140, 200]);
+
     const raviBody = (await getReport(ravi, '2026-10-15')).body;
     expect(raviBody.daily.stats).toEqual({ count: 1, highest: 599, lowest: 599, average: 599 });
+    expect(raviBody.daily.readings.map((r) => r.value)).toEqual([599]);
   });
 
   test('selecting an earlier date excludes later readings', async () => {
