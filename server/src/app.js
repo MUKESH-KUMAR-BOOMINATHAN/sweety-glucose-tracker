@@ -6,6 +6,7 @@ const config = require('./config');
 const healthRoutes = require('./routes/health');
 const authRoutes = require('./routes/auth');
 const readingRoutes = require('./routes/readings');
+const reportRoutes = require('./routes/reports');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -18,6 +19,7 @@ app.use(cookieParser());
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/readings', readingRoutes);
+app.use('/api/reports', reportRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: { message: 'Route not found.' } });
