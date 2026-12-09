@@ -150,6 +150,27 @@ describe('POST /api/readings: day rules', () => {
     expect((await addReading(ravi)).status).toBe(201);
   });
 
+  test('if another request sneaks in after the check, the UNIQUE constraint still gives the friendly message', async () => {
+    await addReading(asha).expect(201); // the "other request" that got in first
+
+    // Make the pre-insert check see an empty day, as if it ran before that insert happened.
+    const realQuery = pool.query.bind(pool);
+    const spy = jest.spyOn(pool, 'query').mockImplementation((sql, ...rest) =>
+      typeof sql === 'string' && sql.includes('SELECT slot FROM readings')
+        ? Promise.resolve({ rows: [] })
+        : realQuery(sql, ...rest),
+    );
+
+    try {
+      const res = await addReading(asha, { value: 150 });
+
+      expect(res.status).toBe(409); // not a 500
+      expect(res.body.error.message).toBe('You already have an After lunch reading for this date.');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   test('two simultaneous identical requests: exactly one wins, the other gets the duplicate error', async () => {
     const [a, b] = await Promise.all([addReading(asha), addReading(asha)]);
     const results = [a, b].sort((x, y) => x.status - y.status);
