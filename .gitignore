@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# build output
+dist/
+coverage/
+
+# logs
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# personal interview-prep material (not part of the submission)
+Sweety_Tech_Prep_Guide.pdf
