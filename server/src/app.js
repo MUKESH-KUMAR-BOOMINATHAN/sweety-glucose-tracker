@@ -1,0 +1,21 @@
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const config = require('./config');
+const healthRoutes = require('./routes/health');
+
+const app = express();
+
+app.use(helmet());
+app.use(cors({ origin: config.clientOrigin, credentials: true }));
+app.use(express.json());
+app.use(cookieParser());
+
+app.use('/api/health', healthRoutes);
+
+app.use((req, res) => {
+  res.status(404).json({ error: { message: 'Route not found.' } });
+});
+
+module.exports = app;
