@@ -19,9 +19,20 @@ export default function NavBar() {
 
         {user ? (
           <nav aria-label="Main">
-            <NavLink to="/readings">Readings</NavLink>
-            <NavLink to="/reports">Reports</NavLink>
-            <span className="navbar-user">{user.name}</span>
+            {user.role === 'doctor' ? (
+              <>
+                <NavLink to="/doctor">My patients</NavLink>
+                <span className="navbar-user">{user.name}</span>
+              </>
+            ) : (
+              <>
+                <NavLink to="/readings">Readings</NavLink>
+                <NavLink to="/reports">Reports</NavLink>
+                <NavLink to="/profile" className="navbar-user" title="Your profile and glucose targets">
+                  {user.name}
+                </NavLink>
+              </>
+            )}
             <button type="button" className="button button-secondary" onClick={handleLogout}>
               Log out
             </button>

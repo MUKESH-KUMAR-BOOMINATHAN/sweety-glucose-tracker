@@ -14,7 +14,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // Where to go after logging in: the page they were sent away from, or the readings page.
-  const redirectTo = location.state?.from || '/readings';
+  const redirectTo = location.state?.from || (user?.role === 'doctor' ? '/doctor' : '/readings');
 
   // Already logged in (or just logged in): leave this page.
   if (user) return <Navigate to={redirectTo} replace />;

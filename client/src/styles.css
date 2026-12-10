@@ -490,3 +490,559 @@ h2 {
     padding: 20px 16px;
   }
 }
+
+/* ---------- glucose report (doctor view) ---------- */
+.report-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.report-heading p {
+  margin: 0;
+}
+
+.print-only-line {
+  display: none;
+}
+
+.report-period {
+  margin: 4px 0 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.tile {
+  margin: 0;
+  padding: 16px;
+}
+
+.tile h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.tile-value {
+  margin: 4px 0 8px;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.tile-note {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+/* Status chips: always a word as well as a colour. Text/background pairs all exceed 4.5:1. */
+.status {
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.status-good {
+  color: #074d31;
+  background: #d1fadf;
+}
+
+.status-warn {
+  color: #7a2e0e;
+  background: #fef0c7;
+}
+
+.status-alert {
+  color: #7a271a;
+  background: #fee4e2;
+}
+
+.status-none {
+  color: var(--color-muted);
+  background: var(--color-bg);
+}
+
+.observations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.observation {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border-left: 4px solid;
+}
+
+.observation p {
+  margin: 0;
+}
+
+.observation-title {
+  font-weight: 600;
+}
+
+.observation-text {
+  font-size: 0.925rem;
+}
+
+.observation-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 50%;
+}
+
+.observation-alert {
+  background: #fef3f2;
+  border-color: #b42318;
+}
+.observation-alert .observation-icon {
+  background: #b42318;
+}
+.observation-warn {
+  background: #fffaeb;
+  border-color: #b54708;
+}
+.observation-warn .observation-icon {
+  background: #b54708;
+}
+.observation-info {
+  background: #eff6ff;
+  border-color: #1558c0;
+}
+.observation-info .observation-icon {
+  background: #1558c0;
+}
+.observation-good {
+  background: #ecfdf3;
+  border-color: #067647;
+}
+.observation-good .observation-icon {
+  background: #067647;
+}
+
+.range-bar {
+  display: flex;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--color-bg);
+}
+
+.range-bar-compact {
+  height: 14px;
+  min-width: 140px;
+  border-radius: 4px;
+}
+
+.range-seg {
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.range-legend {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.range-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.range-legend-num {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch-square {
+  border-radius: 3px;
+}
+
+.slot-table .bar-cell {
+  min-width: 160px;
+}
+
+.delta {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.day-grid-wrap {
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.day-grid thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+}
+
+.day-grid th[scope='row'] {
+  font-weight: 500;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.cell-value {
+  display: inline-block;
+  min-width: 64px;
+  padding: 2px 10px;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 6px;
+}
+
+.cell-empty {
+  color: var(--color-muted);
+}
+
+.chart-key {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+}
+
+.report-footnote {
+  margin: 0 0 24px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 800px) {
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* A clean printout for the doctor: no navigation or controls, no page-splitting cards. */
+@media print {
+  body {
+    background: #fff;
+  }
+  .navbar,
+  .no-print {
+    display: none !important;
+  }
+  .print-only-line {
+    display: block;
+  }
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+  .card {
+    break-inside: avoid;
+    border-color: #999;
+  }
+  .day-grid-wrap {
+    max-height: none;
+    overflow: visible;
+  }
+  .tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  /* Keep the shading when printed; browsers drop backgrounds by default. */
+  .status,
+  .observation,
+  .observation-icon,
+  .range-seg,
+  .cell-value,
+  .swatch {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* ---------- profile ---------- */
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.section-head {
+  margin-bottom: 12px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head .button {
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+/* The description under a section heading sits flush; only needed when there is no button row. */
+.section-head + .report-range {
+  margin-top: 0;
+}
+
+.targets-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 20px;
+}
+
+.profile-preview {
+  margin: 0;
+  font-weight: 600;
+}
+
+.patient-strip {
+  margin: 8px 0 0;
+}
+
+.navbar a.navbar-user {
+  color: var(--color-text);
+}
+
+.navbar a.navbar-user.active {
+  color: var(--color-primary);
+}
+
+@media (max-width: 640px) {
+  .targets-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- chart legend ---------- */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch-line {
+  width: 16px;
+  height: 2px;
+  background: #98a2b3;
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 640px) {
+  .page {
+    padding: 16px 12px;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  .card {
+    margin: 14px 0;
+    padding: 14px;
+  }
+
+  .report-heading .button {
+    width: 100%;
+  }
+
+  /* Period and date side by side; "Today" gets its own full-width row. */
+  .filter-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .filter-row .field {
+    min-width: 0;
+  }
+
+  .filter-row .button {
+    grid-column: 1 / -1;
+  }
+
+  /* Two compact tiles per row instead of six full-width ones. */
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 14px 0;
+  }
+
+  .tile {
+    padding: 12px;
+  }
+
+  .tile h3 {
+    font-size: 0.78rem;
+  }
+
+  .tile-value {
+    margin: 2px 0 6px;
+    font-size: 1.5rem;
+  }
+
+  .status {
+    padding: 2px 8px;
+    font-size: 0.72rem;
+  }
+
+  .tile-note {
+    font-size: 0.72rem;
+  }
+
+  /* The time-of-day table becomes one card per slot: seven columns do not fit a phone. */
+  .slot-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .slot-table,
+  .slot-table tbody,
+  .slot-table tr,
+  .slot-table th,
+  .slot-table td {
+    display: block;
+  }
+
+  .slot-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .slot-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .slot-table th[scope='row'] {
+    padding: 0 0 6px;
+    border: 0;
+    font-size: 1rem;
+    color: var(--color-text);
+  }
+
+  .slot-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+  }
+
+  .slot-table td::before {
+    content: attr(data-label);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    text-align: left;
+  }
+
+  .slot-table .bar-cell {
+    min-width: 0;
+  }
+
+  .slot-table .bar-cell .range-bar {
+    width: 55%;
+  }
+
+  /* Day grid: tighter so five columns fit without sideways scrolling. */
+  .day-grid th,
+  .day-grid td {
+    padding: 6px 3px;
+  }
+
+  .day-grid th[scope='col'] {
+    font-size: 0.7rem;
+    line-height: 1.2;
+    vertical-align: bottom;
+  }
+
+  .day-grid th[scope='row'] {
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .day-grid .cell-value {
+    min-width: 0;
+    padding: 2px 5px;
+    font-size: 0.82rem;
+  }
+
+  /* Swatch | text | count as a grid, so a long description wraps inside its own column. */
+  .range-legend li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 2px 10px;
+  }
+
+  .range-legend .swatch {
+    margin-top: 5px;
+  }
+
+  .tile {
+    margin: 0; /* the .card rule above would otherwise add a gap between tile rows */
+  }
+
+  /* Let the page scroll, not a box inside the page. */
+  .day-grid-wrap {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .navbar-inner {
+    padding: 10px 12px;
+    gap: 8px 12px;
+  }
+
+  .navbar nav {
+    gap: 6px 14px;
+  }
+
+  .navbar .button {
+    padding: 4px 10px;
+  }
+
+  .observation {
+    padding: 10px;
+    gap: 10px;
+  }
+}

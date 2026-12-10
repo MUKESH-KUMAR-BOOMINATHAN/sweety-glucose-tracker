@@ -5,7 +5,11 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import ReadingsPage from './pages/ReadingsPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
+import DoctorPatientsPage from './pages/DoctorPatientsPage.jsx';
+import DoctorPatientPage from './pages/DoctorPatientPage.jsx';
+import HomeRedirect from './components/HomeRedirect.jsx';
 
 export default function App() {
   return (
@@ -15,7 +19,7 @@ export default function App() {
         <NavBar />
         <main className="page">
           <Routes>
-            <Route path="/" element={<Navigate to="/readings" replace />} />
+            <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 
@@ -23,6 +27,13 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/readings" element={<ReadingsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+            </Route>
+
+            {/* Doctor-only pages. The server enforces this too; this only hides pages from patients. */}
+            <Route element={<ProtectedRoute role="doctor" />}>
+              <Route path="/doctor" element={<DoctorPatientsPage />} />
+              <Route path="/doctor/patients/:patientId" element={<DoctorPatientPage />} />
             </Route>
 
             {/* Any unknown address goes home. */}

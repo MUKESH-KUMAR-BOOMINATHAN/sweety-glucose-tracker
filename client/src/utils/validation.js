@@ -49,3 +49,52 @@ export function validateRegister({ name, email, password }) {
 
   return errors;
 }
+
+// The profile form. `rules` (allowed range and label for each number) comes from the server, so
+// the limits are written in one place only. Messages match the server's exactly.
+export function validateProfile(values, rules, today) {
+  const errors = {};
+  const numbers = {};
+
+  if (values.birthDate) {
+    const year = Number(values.birthDate.slice(0, 4));
+    if (values.birthDate > today) errors.birthDate = 'Date of birth cannot be in the future.';
+    else if (Number(today.slice(0, 4)) - year > 120) errors.birthDate = 'Date of birth cannot be more than 120 years ago.';
+  }
+
+  const optional = ['heightCm', 'weightKg'];
+  const required = ['veryLow', 'low', 'fastingHigh', 'afterMealHigh', 'veryHigh', 'a1cGoal', 'inTargetGoal'];
+
+  for (const key of [...optional, ...required]) {
+    const rule = rules[key];
+    const text = String(values[key]).trim();
+
+    if (text === '') {
+      if (required.includes(key)) errors[key] = `Please enter the ${rule.label.toLowerCase()}.`;
+      continue; // height and weight may be left empty
+    }
+
+    const n = Number(text);
+    const shapeOk = rule.decimal ? /^\d+(\.\d)?$/.test(text) : /^\d+$/.test(text);
+    if (!shapeOk || n < rule.min || n > rule.max) {
+      errors[key] = `${rule.label} must be ${rule.decimal ? 'a number' : 'a whole number'} between ${rule.min} and ${rule.max} ${rule.unit}.`;
+    } else {
+      numbers[key] = n;
+    }
+  }
+
+  // The limits must make sense relative to each other (only checked once each one is valid).
+  const order = [
+    ['veryLow', 'low', (a, b) => a < b, 'Very low limit must be below the low limit.'],
+    ['low', 'fastingHigh', (a, b) => a < b, 'Fasting target must be above the low limit.'],
+    ['fastingHigh', 'afterMealHigh', (a, b) => a <= b, 'After-meal target cannot be below the fasting target.'],
+    ['afterMealHigh', 'veryHigh', (a, b) => a < b, 'Very high limit must be above the after-meal target.'],
+  ];
+  for (const [lowerKey, upperKey, ok, message] of order) {
+    if (lowerKey in numbers && upperKey in numbers && !errors[upperKey] && !ok(numbers[lowerKey], numbers[upperKey])) {
+      errors[upperKey] = message;
+    }
+  }
+
+  return errors;
+}

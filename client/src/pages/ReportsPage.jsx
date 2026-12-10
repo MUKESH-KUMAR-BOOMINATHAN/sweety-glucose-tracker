@@ -1,44 +1,79 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { fetchAllReadings } from '../api/readings.js';
+import DayGrid from '../components/DayGrid.jsx';
 import FormField from '../components/FormField.jsx';
-import ReportCard from '../components/ReportCard.jsx';
-import { formatRange, todayLocal } from '../utils/dates.js';
+import Observations from '../components/Observations.jsx';
+import RangeBar, { RangeLegend } from '../components/RangeBar.jsx';
+import SlotBreakdown from '../components/SlotBreakdown.jsx';
+import SummaryTiles from '../components/SummaryTiles.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { formatDate, formatRange, todayLocal } from '../utils/dates.js';
+import { buildReport, getRanges } from '../utils/insights.js';
 
 // The chart library is large and only this page needs it, so load it on demand instead of
 // making every visitor download it up front.
-const MonthChart = lazy(() => import('../components/MonthChart.jsx'));
+const TrendChart = lazy(() => import('../components/TrendChart.jsx'));
 
-export default function ReportsPage() {
+const PERIODS = [
+  { days: 14, label: 'Last 14 days' },
+  { days: 30, label: 'Last 30 days' },
+  { days: 90, label: 'Last 90 days' },
+];
+
+// A clinical summary of the patient's glucose readings, laid out for a doctor: headline measures,
+// plain-language findings, the time of day that is the problem, the trend, and every reading.
+// With `patientId` (a doctor viewing an assigned patient) it reads that patient's data through the
+// read-only doctor API; without it, it shows the logged-in user's own report.
+export default function ReportsPage({ patientId = null }) {
+  const { user } = useAuth();
+  const [patientName, setPatientName] = useState(null);
+  const base = patientId ? `/doctor/patients/${patientId}` : null;
   const today = todayLocal();
-  const [date, setDate] = useState(today);
-  const [report, setReport] = useState(null); // the three reports from the API
-  const [monthReadings, setMonthReadings] = useState([]); // for the chart
+  const [endDate, setEndDate] = useState(today);
+  const [days, setDays] = useState(30);
+  const [readings, setReadings] = useState(null); // current period AND the one before it
+  const [profile, setProfile] = useState(null); // body details + this user's glucose targets
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   // Mistakes in the date box are caught here, so we never ask the server about them.
   let dateError = null;
-  if (!date) dateError = 'Please choose a date.';
-  else if (date > today) dateError = 'Date cannot be in the future.';
+  if (!endDate) dateError = 'Please choose a date.';
+  else if (endDate > today) dateError = 'Date cannot be in the future.';
+
+  // The profile only changes when the user saves it on the Profile page, so once per visit is enough.
+  useEffect(() => {
+    let ignore = false;
+    api
+      .get(base || '/profile')
+      .then((data) => {
+        if (ignore) return;
+        setProfile(data.profile);
+        if (data.patient) setPatientName(data.patient.name);
+      })
+      .catch((err) => {
+        if (!ignore) setLoadError(err.message);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [base, reloadKey]);
 
   useEffect(() => {
     if (dateError) return undefined;
 
-    let ignore = false; // a slow response for an old date must not replace a newer one
+    let ignore = false; // a slow response for old settings must not replace a newer one
     setLoading(true);
     setLoadError(null);
 
-    // The chart shows the month-to-date: the 1st of the month up to the selected date.
-    const monthStart = `${date.slice(0, 8)}01`;
-
-    // The report and the chart's readings do not depend on each other, so fetch both at once.
-    Promise.all([api.get(`/reports?date=${date}`), fetchAllReadings({ from: monthStart, to: date })])
-      .then(([reportData, readings]) => {
-        if (ignore) return;
-        setReport(reportData);
-        setMonthReadings(readings);
+    // Fetch the previous period as well, so every figure can be compared with it.
+    const { current, previous } = getRanges(endDate, days);
+    fetchAllReadings({ from: previous.from, to: current.to, basePath: base ? `${base}/readings` : '/readings' })
+      .then((data) => {
+        if (!ignore) setReadings({ data, endDate, days });
       })
       .catch((err) => {
         if (!ignore) setLoadError(err.message);
@@ -50,31 +85,59 @@ export default function ReportsPage() {
     return () => {
       ignore = true;
     };
-  }, [date, dateError, reloadKey]);
+  }, [endDate, days, dateError, reloadKey, base]);
+
+  // Recalculate only when new readings arrive, not on every render. The report is built from the
+  // settings the readings were fetched with, so the page never mixes old data with new settings.
+  const report = useMemo(
+    () => (readings && profile ? buildReport(readings.data, readings.endDate, readings.days, profile.targets) : null),
+    [readings, profile],
+  );
 
   return (
-    <div>
-      <h1>Reports</h1>
-      <p className="muted">
-        Choose a date to see its daily report, the month so far, and the whole previous month.
-      </p>
+    <div className="report-page">
+      <div className="report-heading">
+        <div>
+          <h1>Glucose report</h1>
+          <p className="muted print-only-line">
+            {report && `${formatRange(report.ranges.current.from, report.ranges.current.to)} · `}Printed {formatDate(today)}
+          </p>
+          <p className="muted no-print">A summary of blood-glucose readings for review with a doctor.</p>
+          {profile && <PatientStrip name={patientId ? patientName : user?.name} profile={profile} isOwn={!patientId} />}
+        </div>
+        <button type="button" className="button button-secondary no-print" onClick={() => window.print()} disabled={!report}>
+          Print / save as PDF
+        </button>
+      </div>
 
-      {/* One filter row above everything it controls. */}
-      <div className="card filter-row">
+      <div className="card filter-row no-print">
+        <FormField
+          id="period"
+          label="Period"
+          as="select"
+          value={days}
+          onChange={(event) => setDays(Number(event.target.value))}
+        >
+          {PERIODS.map((period) => (
+            <option key={period.days} value={period.days}>
+              {period.label}
+            </option>
+          ))}
+        </FormField>
         <FormField
           id="reportDate"
-          label="Report date"
+          label="Ending on"
           type="date"
           max={today}
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
+          value={endDate}
+          onChange={(event) => setEndDate(event.target.value)}
           error={dateError}
         />
         <button
           type="button"
           className="button button-secondary"
-          onClick={() => setDate(today)}
-          disabled={date === today}
+          onClick={() => setEndDate(today)}
+          disabled={endDate === today}
         >
           Today
         </button>
@@ -89,51 +152,97 @@ export default function ReportsPage() {
         </div>
       )}
 
-      {loading && !report && <p className="muted">Loading reports...</p>}
+      {loading && !report && <p className="muted">Loading report...</p>}
 
       {report && (
-        // While a new date loads, the old report stays visible but faded: no flash, no jump.
+        // While new settings load, the old report stays visible but faded: no flash, no jump.
         <div className={loading ? 'is-loading' : undefined}>
-          <div className="report-grid">
-            <ReportCard
-              id="daily"
-              title="Daily"
-              rangeText={formatRange(report.daily.range.from, report.daily.range.to)}
-              stats={report.daily.stats}
-              readings={report.daily.readings}
-              emptyText="No readings on this day yet."
-            />
-            <ReportCard
-              id="month-to-date"
-              title="Month to date"
-              rangeText={formatRange(report.monthToDate.range.from, report.monthToDate.range.to)}
-              stats={report.monthToDate.stats}
-              emptyText="No readings so far this month."
-            />
-            <ReportCard
-              id="previous-month"
-              title="Previous month"
-              rangeText={formatRange(report.previousMonth.range.from, report.previousMonth.range.to)}
-              stats={report.previousMonth.stats}
-              emptyText="No readings in the previous month."
-            />
-          </div>
+          <p className="report-period">
+            <strong>{formatRange(report.ranges.current.from, report.ranges.current.to)}</strong>
+            <span className="muted">
+              {' '}
+              · compared with {formatRange(report.ranges.previous.from, report.ranges.previous.to)}
+            </span>
+          </p>
 
-          <section className="card" aria-labelledby="chart-title">
-            <h2 id="chart-title">Readings this month</h2>
-            <p className="muted report-range">
-              {formatRange(report.monthToDate.range.from, report.monthToDate.range.to)}
-            </p>
-            <Suspense fallback={<p className="muted">Loading chart...</p>}>
-              <MonthChart
-                readings={monthReadings}
-                from={report.monthToDate.range.from}
-                to={report.monthToDate.range.to}
-              />
-            </Suspense>
-          </section>
+          {report.current.count === 0 ? (
+            <p className="card empty-state">No readings in this period.</p>
+          ) : (
+            <>
+              <SummaryTiles report={report} />
+
+              <section className="card" aria-labelledby="findings-title">
+                <h2 id="findings-title">Key findings</h2>
+                <Observations items={report.observations} />
+              </section>
+
+              <section className="card" aria-labelledby="range-title">
+                <h2 id="range-title">Where the readings fall</h2>
+                <RangeBar summary={report.current} />
+                <RangeLegend summary={report.current} targets={report.targets} />
+              </section>
+
+              <section className="card" aria-labelledby="slots-title">
+                <h2 id="slots-title">By time of day</h2>
+                <p className="muted report-range">
+                  Shows whether the problem is fasting or after a particular meal. ▲▼ is the change in average
+                  from the previous period.
+                </p>
+                <SlotBreakdown slots={report.slots} previousSlots={report.previousSlots} targets={report.targets} />
+              </section>
+
+              <section className="card" aria-labelledby="trend-title">
+                <h2 id="trend-title">Trend</h2>
+                <Suspense fallback={<p className="muted">Loading chart...</p>}>
+                  <TrendChart data={report.trend} from={report.ranges.current.from} days={report.days} targets={report.targets} />
+                </Suspense>
+              </section>
+
+              <section className="card" aria-labelledby="days-title">
+                <h2 id="days-title">Day by day</h2>
+                <p className="muted report-range">
+                  Every reading, newest first. A dot (·) means nothing was logged.
+                </p>
+                <DayGrid rows={report.dayRows} targets={report.targets} />
+              </section>
+
+              <p className="report-footnote muted">
+                Targets used (set in the patient's profile): fasting up to {report.targets.fastingHigh} mg/dl, after
+                meals up to {report.targets.afterMealHigh} mg/dl; low below {report.targets.low}, very low below{' '}
+                {report.targets.veryLow}, very high above {report.targets.veryHigh}; A1c goal{' '}
+                {report.targets.a1cGoal}%. Estimated A1c is calculated from the average glucose (eAG = 28.7 × A1c −
+                46.7) and, from a few finger-prick readings a day, is only an approximation of a laboratory A1c. This
+                page summarises logged readings and is not a diagnosis.
+              </p>
+            </>
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+// "Demo Patient · 45 yrs · 170 cm · 72 kg · BMI 24.9". Shown on screen and in print so a doctor
+// sees who the readings belong to. With no details yet, it points to the Profile page instead.
+function PatientStrip({ name, profile, isOwn }) {
+  const details = [
+    profile.age !== null && `${profile.age} yrs`,
+    profile.heightCm !== null && `${profile.heightCm} cm`,
+    profile.weightKg !== null && `${profile.weightKg} kg`,
+    profile.bmi !== null && `BMI ${profile.bmi}`,
+  ].filter(Boolean);
+
+  return (
+    <p className="patient-strip">
+      <strong>{name}</strong>
+      {details.length > 0 ? (
+        <span> · {details.join(' · ')}</span>
+      ) : isOwn ? (
+        <span className="no-print muted">
+          {' '}
+          · <Link to="/profile">Add age, height and weight</Link> so the doctor sees them here
+        </span>
+      ) : null}
+    </p>
   );
 }

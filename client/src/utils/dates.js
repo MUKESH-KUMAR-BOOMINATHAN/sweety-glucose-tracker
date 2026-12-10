@@ -12,6 +12,13 @@ export function todayLocal() {
   return new Intl.DateTimeFormat('en-CA').format(new Date());
 }
 
+// '2026-10-31' + 1 -> '2026-11-01'. Done in UTC so daylight-saving changes can never shift the day.
+export function addDays(dateString, days) {
+  const [year, month, day] = dateString.split('-').map(Number);
+  const moved = new Date(Date.UTC(year, month - 1, day + days));
+  return moved.toISOString().slice(0, 10);
+}
+
 // '2026-10-01' -> '1 Oct' (no year), for the start of a range.
 export function formatDayMonth(dateString) {
   const [, month, day] = dateString.split('-').map(Number);
@@ -32,4 +39,11 @@ export function formatRange(from, to) {
   if (from === to) return formatDate(to);
   const sameYear = from.slice(0, 4) === to.slice(0, 4);
   return `${sameYear ? formatDayMonth(from) : formatDate(from)} – ${formatDate(to)}`;
+}
+
+// Whole years between a birth date and today (both 'YYYY-MM-DD'); the birthday counts on the day itself.
+export function ageOn(birthDate, today = todayLocal()) {
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  return ty - by - (tm > bm || (tm === bm && td >= bd) ? 0 : 1);
 }
