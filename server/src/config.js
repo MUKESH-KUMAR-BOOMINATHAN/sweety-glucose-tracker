@@ -1,3 +1,5 @@
+const path = require('path');
+
 require('dotenv').config({ quiet: true });
 
 const isTest = process.env.NODE_ENV === 'test';
@@ -20,4 +22,14 @@ module.exports = {
   bcryptCost: isTest ? 4 : 10,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   timezone: process.env.APP_TIMEZONE || 'Asia/Kolkata',
+  // The login cookie is HTTPS-only ("Secure") in production. Set COOKIE_SECURE=false to run a
+  // production build over plain http://localhost, for example the Docker demo, because some
+  // browsers refuse a Secure cookie on plain http.
+  cookieSecure: process.env.COOKIE_SECURE
+    ? process.env.COOKIE_SECURE === 'true'
+    : process.env.NODE_ENV === 'production',
+  // Folder holding the built React app. When it exists, the server serves it too (Docker).
+  staticDir: process.env.STATIC_DIR || path.join(__dirname, '..', 'public'),
+  // The seed script refuses to run in production unless this is explicitly "true".
+  allowDemoSeed: process.env.ALLOW_DEMO_SEED === 'true',
 };

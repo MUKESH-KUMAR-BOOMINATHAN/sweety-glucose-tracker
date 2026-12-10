@@ -8,7 +8,7 @@ const { registerSchema, loginSchema, parseOrThrow } = require('../validation/aut
 const cookieOptions = {
   httpOnly: true, // JavaScript in the page cannot read it (protects against XSS)
   sameSite: 'lax', // not sent on cross-site POSTs (protects against CSRF)
-  secure: config.env === 'production', // HTTPS only in production
+  secure: config.cookieSecure, // HTTPS only in production (see COOKIE_SECURE in config.js)
 };
 
 function setLoginCookie(res, userId) {

@@ -12,8 +12,10 @@ const DEMO_USER = { name: 'Demo Patient', email: 'demo@sweety.app', password: 'D
 // plus the current month up to `today`, so every report has data on first login.
 // Safe to run repeatedly: it always ends in the same state, with no duplicates.
 async function seed({ today = todayInTz() } = {}) {
-  if (config.env === 'production') {
-    throw new Error('Refusing to seed demo data when NODE_ENV=production.');
+  // Demo data must never land in a real production database by accident. The Docker demo is the
+  // one deliberate exception, and opts in with ALLOW_DEMO_SEED=true.
+  if (config.env === 'production' && !config.allowDemoSeed) {
+    throw new Error('Refusing to seed demo data when NODE_ENV=production (set ALLOW_DEMO_SEED=true to allow).');
   }
 
   const { previousMonth } = getReportRanges(today);
