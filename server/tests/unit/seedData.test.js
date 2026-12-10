@@ -95,14 +95,38 @@ describe('generateReadings: repeatable', () => {
     expect(later).toEqual(readings.filter((r) => r.date >= '2026-10-01'));
   });
 
-  test('stays the same over time: a known date always produces these exact readings', () => {
+  test('stays the same over time: a known week always produces these exact readings', () => {
     // A "golden" check. If it fails, the demo data changed. That is fine if you meant to
     // change the generator; update these numbers then. It stops accidental changes.
-    expect(generateReadings('2026-10-15', '2026-10-15')).toEqual([
-      { date: '2026-10-15', slot: 'morning_fasting', value: 98 },
-      { date: '2026-10-15', slot: 'after_breakfast', value: 159 },
-      { date: '2026-10-15', slot: 'after_lunch', value: 141 },
-      { date: '2026-10-15', slot: 'after_dinner', value: 149 },
+    // The week was chosen because it includes partial days (a skipped slot).
+    const week = generateReadings('2026-11-01', '2026-11-07').map((r) => [r.date, r.slot, r.value]);
+
+    expect(week).toEqual([
+      ['2026-11-01', 'morning_fasting', 110],
+      ['2026-11-01', 'after_breakfast', 141],
+      ['2026-11-01', 'after_dinner', 130], // after_lunch was skipped
+      ['2026-11-02', 'morning_fasting', 101],
+      ['2026-11-02', 'after_breakfast', 143],
+      ['2026-11-02', 'after_lunch', 140],
+      ['2026-11-02', 'after_dinner', 159],
+      ['2026-11-03', 'morning_fasting', 109],
+      ['2026-11-03', 'after_breakfast', 146],
+      ['2026-11-03', 'after_lunch', 170],
+      ['2026-11-03', 'after_dinner', 157],
+      ['2026-11-04', 'morning_fasting', 109],
+      ['2026-11-04', 'after_breakfast', 135],
+      ['2026-11-04', 'after_lunch', 131],
+      ['2026-11-04', 'after_dinner', 175],
+      ['2026-11-05', 'morning_fasting', 115],
+      ['2026-11-05', 'after_breakfast', 126],
+      ['2026-11-05', 'after_lunch', 136],
+      ['2026-11-05', 'after_dinner', 145],
+      ['2026-11-06', 'morning_fasting', 145],
+      ['2026-11-06', 'after_breakfast', 203],
+      ['2026-11-06', 'after_lunch', 173], // after_dinner was skipped
+      ['2026-11-07', 'morning_fasting', 118],
+      ['2026-11-07', 'after_breakfast', 143],
+      ['2026-11-07', 'after_lunch', 133], // after_dinner was skipped
     ]);
   });
 
