@@ -1,4 +1,5 @@
 const { pool } = require('../db/pool');
+const cache = require('../cache/cache');
 const AppError = require('../utils/AppError');
 const { SLOT_LABELS, MAX_READINGS_PER_DAY } = require('../constants/slots');
 
@@ -84,6 +85,7 @@ async function create(userId, { date, slot, value }) {
        RETURNING id, reading_date, slot, value_mgdl`,
       [userId, date, slot, value],
     );
+    await cache.clearReports(userId);
     return toReading(rows[0]);
   } catch (err) {
     throw translateUniqueViolation(err, slot);
@@ -104,6 +106,7 @@ async function update(userId, id, { date, slot, value }) {
        RETURNING id, reading_date, slot, value_mgdl`,
       [id, userId, date, slot, value],
     );
+    await cache.clearReports(userId);
     return toReading(rows[0]);
   } catch (err) {
     throw translateUniqueViolation(err, slot);
@@ -113,6 +116,7 @@ async function update(userId, id, { date, slot, value }) {
 async function remove(userId, id) {
   const result = await pool.query('DELETE FROM readings WHERE id = $1 AND user_id = $2', [id, userId]);
   if (result.rowCount === 0) throw new AppError(404, 'Reading not found.');
+  await cache.clearReports(userId);
 }
 
 module.exports = { list, create, update, remove, toReading, SLOT_ORDER_SQL };

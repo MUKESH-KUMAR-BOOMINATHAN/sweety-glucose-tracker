@@ -25,7 +25,7 @@ readings a day** (one per time slot) and view **daily, month-to-date and monthly
 - **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
 - **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
 - **Doctor role (bonus).** A doctor account sees only the patients assigned to them and can open each patient's readings and full report, read-only. See [Doctor role](#doctor-role).
-- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app) and the doctor role.
+- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role and Redis caching of report results.
 
 ## Quick start (Docker, one command)
 
@@ -190,6 +190,17 @@ The Reports page uses these targets to decide what counts as low, in target or h
 Each report has `stats: { count, highest, lowest, average }`, with the average rounded to 1 decimal. With no
 readings, `count` is `0` and the other three are `null`, and the UI shows a friendly empty state.
 
+## Report caching (Redis)
+
+`GET /api/reports` (also used for a doctor viewing a patient) is cached in Redis for up to an hour, under the key
+`report:<userId>:<date>`. Adding, editing or deleting a reading clears **all** of that user's cached reports, so a report is
+never stale. Other users' caches are untouched.
+
+- It is optional. With `REDIS_URL` empty, or Redis down, reports are simply read from PostgreSQL: the cache never breaks a request.
+- Try it: `docker compose up -d redis`, set `REDIS_URL=redis://localhost:6379` in `server/.env`, open a report, then
+  `docker exec sweety-redis redis-cli keys '*'`. Editing a reading makes the key disappear.
+- The tests use an in-memory stand-in for Redis (and one that always fails), so they need no Redis.
+
 ## Doctor role
 
 - A user is a `patient` (default) or a `doctor` (`users.role`). **Sign-up always creates a patient**, even if a role is
@@ -259,6 +270,8 @@ and the **database** enforces constraints. That is what makes each layer easy to
   "duplicate", so this order shows the message the assignment asks for.
 - **Editing a reading follows the same rules** as creating one, ignoring the reading itself (so changing only its value never
   clashes with its own slot).
+- **Cache invalidation clears every date of the user, not just the changed one.** A reading can move between dates, and the
+  month-to-date and previous-month figures span many dates, so clearing all of a user's reports is the simple, safe choice.
 - **Doctors are assigned by an admin command, not by the patient or the doctor.** The assignment does not say how, and letting
   a doctor add any patient by email would expose other people's health data without consent. A patient-approved invite would be
   the next step.
@@ -289,7 +302,7 @@ and the **database** enforces constraints. That is what makes each layer easy to
 - Automated frontend tests (React Testing Library) and CI that runs the test suites on every push.
 - A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
 - TypeScript, an accessibility audit, and a check of the phone layout on real devices.
-- The other bonus tasks: caching reports in Redis and a BullMQ reminder job (Redis is already in `docker-compose.yml`). For the doctor role: patient-approved invites, and an audit log of who viewed a patient's data.
+- The other bonus tasks: a BullMQ reminder job (Redis is already in `docker-compose.yml`). For the doctor role: patient-approved invites, and an audit log of who viewed a patient's data.
 - Support for mmol/L as well as mg/dl, and per-user time zones.
 
 ## Troubleshooting

@@ -1,5 +1,6 @@
 const { pool } = require('../db/pool');
 const { getReportRanges } = require('../utils/dates');
+const cache = require('../cache/cache');
 const { toReading, SLOT_ORDER_SQL } = require('./readingService');
 
 // Highest, lowest, average (1 decimal) and count for one user over an inclusive date range.
@@ -36,6 +37,15 @@ async function readingsFor(userId, { from, to }) {
 }
 
 async function getReport(userId, selectedDate) {
+  const cached = await cache.getReport(userId, selectedDate);
+  if (cached) return cached;
+
+  const report = await buildReport(userId, selectedDate);
+  await cache.setReport(userId, selectedDate, report);
+  return report;
+}
+
+async function buildReport(userId, selectedDate) {
   const ranges = getReportRanges(selectedDate);
 
   // The four queries are independent, so run them at the same time.

@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const { pool } = require('./pool');
 const config = require('../config');
 const { generateReadings } = require('./seedData');
+const cache = require('../cache/cache');
 const doctorService = require('../services/doctorService');
 const { getReportRanges, todayInTz } = require('../utils/dates');
 
@@ -59,6 +60,7 @@ async function seed({ today = todayInTz() } = {}) {
 
     await client.query('COMMIT');
     await doctorService.assign(DEMO_DOCTOR.email, DEMO_USER.email);
+    await cache.clearReports(userId); // the readings were replaced behind the API's back
     return { userId, readingCount: readings.length, from: previousMonth.from, to: today };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -82,5 +84,8 @@ if (require.main === module) {
       console.error('Seeding failed:', err.message);
       process.exitCode = 1;
     })
-    .finally(() => pool.end());
+    .finally(async () => {
+      await cache.close();
+      await pool.end();
+    });
 }
