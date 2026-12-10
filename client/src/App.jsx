@@ -1,21 +1,35 @@
-// Temporary placeholder: proves the build, the dev server and the API proxy work.
-// The real app (routes, login, pages) replaces this in the next commits.
-import { useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import NavBar from './components/NavBar.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import ReadingsPage from './pages/ReadingsPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import ReportsPage from './pages/ReportsPage.jsx';
 
 export default function App() {
-  const [status, setStatus] = useState('checking...');
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((res) => res.json())
-      .then((data) => setStatus(`API says: ${data.status}`))
-      .catch(() => setStatus('Cannot reach the API. Is the server running?'));
-  }, []);
-
   return (
-    <main className="page">
-      <h1>Sweety</h1>
-      <p>{status}</p>
-    </main>
+    // AuthProvider is outside the router's children so every page can ask "who is logged in?".
+    <AuthProvider>
+      <BrowserRouter>
+        <NavBar />
+        <main className="page">
+          <Routes>
+            <Route path="/" element={<Navigate to="/readings" replace />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+
+            {/* Everything inside needs a login; ProtectedRoute redirects visitors to /login. */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/readings" element={<ReadingsPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
+            </Route>
+
+            {/* Any unknown address goes home. */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
