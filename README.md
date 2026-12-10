@@ -25,7 +25,7 @@ readings a day** (one per time slot) and view **daily, month-to-date and monthly
 - **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
 - **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
 - **Doctor role (bonus).** A doctor account sees only the patients assigned to them and can open each patient's readings and full report, read-only. See [Doctor role](#doctor-role).
-- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role, Redis caching of report results and a BullMQ daily reminder job.
+- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role, Redis caching of report results and a BullMQ daily reminder job and React Testing Library tests for the reading form.
 
 ## Quick start (Docker, one command)
 
@@ -109,7 +109,24 @@ tests can empty its tables safely), then runs every test, one file at a time. It
   all five validation rules, editing, deleting, ownership (one user can never touch another's data),
   pagination, the reports, the seed script, and serving the built app.
 
-The browser app has no automated test runner; it was checked by driving it in a real browser.
+### Frontend tests (React Testing Library)
+
+```bash
+cd client
+npm test            # runs once; `npm run test:watch` re-runs on every save
+```
+
+These use [Vitest](https://vitest.dev/) with a pretend browser (jsdom), so they need no database, server or Redis.
+`src/components/ReadingForm.test.jsx` renders the reading form and clicks and types like a user:
+
+- the required, 40 to 600 whole-number and no-future-date rules show their exact messages, and nothing is sent when a rule fails;
+- a valid reading is submitted as a number, the value box clears afterwards and the date and slot stay;
+- the server's "already have an After lunch reading" and "only 4 readings per day" messages appear under the right field,
+  and an error with no field (server down) shows as a general alert;
+- the edit form is pre-filled, keeps the same rules, and Cancel saves nothing.
+
+`client/scripts/run-vitest.mjs` exists only to start Vitest from the folder's real path. On Windows a terminal opened as
+`d:\project` (lower-case drive) otherwise makes every test fail with `Cannot read properties of undefined (reading 'config')`.
 
 ## Environment variables
 
@@ -320,7 +337,7 @@ and the **database** enforces constraints. That is what makes each layer easy to
 
 - Refresh tokens or revocable sessions, account lockout, email verification and password reset.
 - Lock the day's readings inside a transaction for stricter concurrency (the database `UNIQUE` rule already prevents duplicates).
-- Automated frontend tests (React Testing Library) and CI that runs the test suites on every push.
+- More frontend tests (the report page, login and sign-up, the doctor pages) and CI that runs both test suites on every push.
 - A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
 - TypeScript, an accessibility audit, and a check of the phone layout on real devices.
 - The other bonus tasks: a real notification (email or push) in the reminder job, a separate worker process, and per-user reminder times. For the doctor role: patient-approved invites, and an audit log of who viewed a patient's data.
