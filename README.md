@@ -104,3 +104,19 @@ Creates a demo account with realistic readings for the **whole previous month an
 - Most days have all 4 readings; a few have fewer, and some have none, so you can see partial days and the empty state.
 - The data is the same on every run, and a given date always gets the same readings.
 - It refuses to run when `NODE_ENV=production`.
+
+## Client (React + Vite)
+
+```bash
+cd client
+npm install
+npm run dev        # http://localhost:5173  (the API must be running on port 4000)
+npm run build      # production build into client/dist
+```
+
+In development, Vite forwards every `/api` request to the Express server on port 4000
+(see `client/vite.config.js`), so the page and the API share one origin. That is why the
+login cookie works without any CORS setup.
+
+Try it: start the database, the server (`cd server && npm run dev`) and the client, then log in
+with the demo account from the seed script (`demo@sweety.app` / `Demo@1234`).
