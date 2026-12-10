@@ -120,3 +120,12 @@ login cookie works without any CORS setup.
 
 Try it: start the database, the server (`cd server && npm run dev`) and the client, then log in
 with the demo account from the seed script (`demo@sweety.app` / `Demo@1234`).
+
+## Using the app
+
+| Page | What you can do |
+|---|---|
+| **Readings** | Add a reading (date, time slot, value in mg/dl), edit or delete it, and page through the list. Validation messages appear under the field they belong to. |
+| **Reports** | Pick a date to see the **Daily**, **Month to date** and **Previous month** reports (highest, lowest, average to 1 decimal, count), the day's readings with their slots, and a line chart of the month with a table view of the same data. |
+
+The chart is loaded on demand (it is a separate file), so the rest of the app stays small.
