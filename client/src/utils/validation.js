@@ -12,6 +12,28 @@ export function validateLogin({ email, password }) {
   return errors;
 }
 
+// The rules a reading must follow that the browser can check on its own (rules 1, 2 and 5).
+// "One reading per slot per day" and "max 4 per day" need the saved data, so only the server
+// can check those; the form shows the server's message when it answers.
+export function validateReading({ date, slot, value }, today) {
+  const errors = {};
+
+  if (!date) errors.date = 'Please choose a date.';
+  else if (date > today) errors.date = 'Date cannot be in the future.';
+
+  if (!slot) errors.slot = 'Please choose a time slot.';
+
+  const text = String(value).trim();
+  if (text === '') {
+    errors.value = 'Please enter a glucose value.';
+  } else if (!/^\d+$/.test(text) || Number(text) < 40 || Number(text) > 600) {
+    // Not a whole number (for example 145.5 or -3), or outside the allowed range.
+    errors.value = 'Value must be between 40 and 600 mg/dl.';
+  }
+
+  return errors;
+}
+
 export function validateRegister({ name, email, password }) {
   const errors = {};
 
