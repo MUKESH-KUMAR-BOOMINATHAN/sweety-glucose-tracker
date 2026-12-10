@@ -106,6 +106,46 @@ describe('seed', () => {
     expect(await count('SELECT COUNT(*)::int AS n FROM readings')).toBe(0);
   });
 
+  test('if saving the readings fails halfway, everything is rolled back and nothing is left open', async () => {
+    const realConnect = pool.connect.bind(pool);
+    const spy = jest.spyOn(pool, 'connect').mockImplementation(async () => {
+      const client = await realConnect();
+      // A proxy wraps the connection WITHOUT changing the real one, which goes back into the
+      // pool afterwards and must stay clean for later tests.
+      return new Proxy(client, {
+        get(target, prop) {
+          if (prop === 'query') {
+            // Let the user be created, then fail when the readings are inserted.
+            return (sql, ...rest) =>
+              typeof sql === 'string' && sql.includes('INSERT INTO readings')
+                ? Promise.reject(new Error('disk full'))
+                : target.query(sql, ...rest);
+          }
+          const value = target[prop];
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+
+    try {
+      await expect(seed({ today: TODAY })).rejects.toThrow('disk full');
+    } finally {
+      spy.mockRestore();
+    }
+
+    // The user created before the failure must have been undone...
+    expect(await count('SELECT COUNT(*)::int AS n FROM users')).toBe(0);
+    // ...and the connection must not be left stuck inside an open transaction.
+    expect(
+      await count(
+        `SELECT COUNT(*)::int AS n FROM pg_stat_activity
+         WHERE datname = current_database() AND state LIKE 'idle in transaction%'`,
+      ),
+    ).toBe(0);
+    // ...so seeding again works normally.
+    await expect(seed({ today: TODAY })).resolves.toBeDefined();
+  });
+
   test('all seeded readings obey the database rules (value 40-600, one per slot per day)', async () => {
     // The INSERT would fail on a bad row, so reaching here proves they are valid.
     await expect(seed({ today: TODAY })).resolves.toBeDefined();
