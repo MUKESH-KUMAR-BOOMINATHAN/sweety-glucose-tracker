@@ -52,4 +52,17 @@ function getReportRanges(selectedDate) {
   };
 }
 
-module.exports = { todayInTz, isValidDate, isFutureDate, getReportRanges };
+// Every date from `from` to `to`, inclusive, as 'YYYY-MM-DD' strings.
+// Adding whole days in UTC avoids daylight-saving surprises.
+function eachDate(from, to) {
+  const [fromYear, fromMonth, fromDay] = from.split('-').map(Number);
+  const dates = [];
+  for (let day = 0; ; day += 1) {
+    const current = formatUtc(new Date(Date.UTC(fromYear, fromMonth - 1, fromDay + day)));
+    if (current > to) break;
+    dates.push(current);
+  }
+  return dates;
+}
+
+module.exports = { todayInTz, isValidDate, isFutureDate, getReportRanges, eachDate };
