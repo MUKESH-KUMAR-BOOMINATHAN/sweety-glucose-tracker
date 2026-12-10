@@ -1,6 +1,9 @@
 const app = require('./app');
 const config = require('./config');
+const cache = require('./cache/cache');
 const { startReminders } = require('./jobs/reminders');
+
+cache.warmUp(); // connect to Redis now, so the first requests already use the cache
 
 const server = app.listen(config.port, () => {
   console.log(`Sweety API listening on http://localhost:${config.port}`);

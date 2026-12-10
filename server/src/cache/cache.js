@@ -22,7 +22,7 @@ function getClient() {
   client.on('error', (err) => {
     if (!warned) {
       warned = true;
-      console.warn(`Redis unavailable, continuing without the cache: ${err.message}`);
+      console.warn(`Redis unavailable, continuing without the cache: ${err.message || err.code || "cannot connect"}`);
     }
   });
   client.on('ready', () => {
@@ -76,11 +76,30 @@ async function clearReports(userId) {
   }
 }
 
+// Opens the connection and waits (at most 2 seconds) until it is ready. Called at start-up and by
+// the seed script, so their first cache command does not run before the connection exists.
+// Never throws: with no Redis, or an unreachable one, it just returns.
+async function warmUp() {
+  const redis = getClient();
+  if (!redis || redis.status === 'ready') return;
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 2000);
+    redis.once('ready', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 async function close() {
   if (client) {
-    await client.quit().catch(() => {});
+    const redis = client;
     client = null;
+    await redis.quit().catch(() => {});
+    // quit() cannot finish on a connection that never opened, and ioredis would keep retrying it,
+    // which stops a script from exiting. disconnect() ends the connection for good.
+    redis.disconnect();
   }
 }
 
-module.exports = { getReport, setReport, clearReports, close, setClientForTests };
+module.exports = { getReport, setReport, clearReports, warmUp, close, setClientForTests };

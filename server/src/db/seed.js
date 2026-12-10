@@ -22,6 +22,7 @@ async function seed({ today = todayInTz() } = {}) {
     throw new Error('Refusing to seed demo data when NODE_ENV=production (set ALLOW_DEMO_SEED=true to allow).');
   }
 
+  await cache.warmUp(); // so the cache clear at the end really reaches Redis
   const { previousMonth } = getReportRanges(today);
   const readings = generateReadings(previousMonth.from, today);
   const passwordHash = await bcrypt.hash(DEMO_USER.password, config.bcryptCost);
