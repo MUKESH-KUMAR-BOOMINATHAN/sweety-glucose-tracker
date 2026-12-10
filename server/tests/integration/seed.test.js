@@ -106,6 +106,20 @@ describe('seed', () => {
     expect(await count('SELECT COUNT(*)::int AS n FROM readings')).toBe(0);
   });
 
+  test('in production it only runs when ALLOW_DEMO_SEED is explicitly true (the Docker demo)', async () => {
+    const config = require('../../src/config');
+    const env = jest.replaceProperty(config, 'env', 'production');
+    const allow = jest.replaceProperty(config, 'allowDemoSeed', true);
+
+    try {
+      await expect(seed({ today: TODAY })).resolves.toBeDefined();
+    } finally {
+      allow.restore();
+      env.restore();
+    }
+    expect(await count('SELECT COUNT(*)::int AS n FROM users')).toBe(1);
+  });
+
   test('if saving the readings fails halfway, everything is rolled back and nothing is left open', async () => {
     const realConnect = pool.connect.bind(pool);
     const spy = jest.spyOn(pool, 'connect').mockImplementation(async () => {
