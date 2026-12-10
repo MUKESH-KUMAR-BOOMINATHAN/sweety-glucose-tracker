@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setUnauthorizedHandler } from '../api/client.js';
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 // Holds "who is logged in" for the whole app, so any component can ask for it with useAuth().
 export function AuthProvider({ children }) {
@@ -42,8 +42,9 @@ export function AuthProvider({ children }) {
     return me;
   }, []);
 
-  const register = useCallback(async (name, email, password) => {
-    const me = await api.post('/auth/register', { name, email, password });
+  // `role` is 'patient' or 'doctor'. A doctor must also give the invite code (the server checks it).
+  const register = useCallback(async (name, email, password, { role = 'patient', inviteCode } = {}) => {
+    const me = await api.post('/auth/register', { name, email, password, role, inviteCode });
     setUser(me); // registering also logs the user in
     return me;
   }, []);

@@ -27,7 +27,7 @@ const loginLimiter = rateLimit({
   message: { error: { message: 'Too many attempts. Please try again in a few minutes.' } },
 });
 
-router.post('/register', async (req, res) => {
+router.post('/register', loginLimiter, async (req, res) => {
   const input = parseOrThrow(registerSchema, req.body);
   const user = await authService.register(input);
   setLoginCookie(res, user.id);

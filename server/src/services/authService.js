@@ -1,4 +1,5 @@
 const bcrypt = require('bcrypt');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { pool } = require('../db/pool');
 const config = require('../config');
@@ -14,7 +15,20 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_COST);
 // Only these columns ever leave the server. password_hash is never included.
 const toPublicUser = (row) => ({ id: row.id, name: row.name, email: row.email, role: row.role });
 
-async function register({ name, email, password }) {
+// Doctors sign up with a secret invite code. Hashing both sides first makes them the same length,
+// which timingSafeEqual needs, and the comparison takes the same time however close the guess is.
+// The same message for "switched off" and "wrong code" tells an attacker nothing about the setup.
+function assertValidDoctorInvite(inviteCode) {
+  const expected = config.doctorInviteCode;
+  const sha = (text) => crypto.createHash('sha256').update(text).digest();
+  const ok = expected !== '' && crypto.timingSafeEqual(sha(inviteCode || ''), sha(expected));
+  if (!ok) throw new AppError(403, 'That doctor invite code is not valid.', 'inviteCode');
+}
+
+async function register({ name, email, password, role = 'patient', inviteCode }) {
+  // Checked first, so someone without the code cannot even learn whether an email is registered.
+  if (role === 'doctor') assertValidDoctorInvite(inviteCode);
+
   const existing = await pool.query('SELECT 1 FROM users WHERE email = $1', [email]);
   if (existing.rowCount > 0) {
     throw new AppError(409, 'An account with this email already exists.', 'email');
@@ -22,8 +36,8 @@ async function register({ name, email, password }) {
 
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   const { rows } = await pool.query(
-    'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email, role',
-    [name, email, passwordHash],
+    'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role',
+    [name, email, passwordHash, role],
   );
   return toPublicUser(rows[0]);
 }

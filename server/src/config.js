@@ -35,6 +35,9 @@ module.exports = {
   redisUrl: isTest ? '' : process.env.REDIS_URL || '',
   // When the daily reminder job runs (cron syntax, in APP_TIMEZONE). Default: every day at 8 PM.
   reminderCron: process.env.REMINDER_CRON || '0 20 * * *',
+  // Secret code that allows signing up as a doctor. Empty = doctor sign-up is switched off. It is
+  // never sent to the browser; whoever knows it (the admin) hands it to real doctors.
+  doctorInviteCode: process.env.DOCTOR_INVITE_CODE || '',
   // The seed script refuses to run in production unless this is explicitly "true".
   allowDemoSeed: process.env.ALLOW_DEMO_SEED === 'true',
 };

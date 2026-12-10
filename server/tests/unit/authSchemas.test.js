@@ -4,7 +4,15 @@ describe('registerSchema', () => {
   const valid = { name: 'Asha', email: 'asha@test.com', password: 'secret123' };
 
   test('accepts valid input', () => {
-    expect(parseOrThrow(registerSchema, valid)).toEqual(valid);
+    expect(parseOrThrow(registerSchema, valid)).toEqual({ ...valid, role: 'patient' }); // patient unless asked
+  });
+
+  test('accepts role doctor with an invite code, and rejects any other role', () => {
+    expect(parseOrThrow(registerSchema, { ...valid, role: 'doctor', inviteCode: ' abc ' })).toMatchObject({
+      role: 'doctor',
+      inviteCode: 'abc',
+    });
+    expect(() => parseOrThrow(registerSchema, { ...valid, role: 'admin' })).toThrow('Please choose an account type.');
   });
 
   test('trims the name and lowercases and trims the email', () => {

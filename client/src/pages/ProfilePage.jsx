@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import FormField from '../components/FormField.jsx';
+import MyDoctors from '../components/MyDoctors.jsx';
 import { ageOn, todayLocal } from '../utils/dates.js';
 import { validateProfile } from '../utils/validation.js';
 
@@ -220,6 +221,8 @@ export default function ProfilePage() {
           </button>
         </div>
       </form>
+
+      <MyDoctors />
     </div>
   );
 }

@@ -29,4 +29,10 @@ function requireDoctor(req, res, next) {
   next();
 }
 
-module.exports = { requireAuth, requireDoctor, COOKIE_NAME };
+// Use after requireAuth. Doctors get 403 on patient-only routes.
+function requirePatient(req, res, next) {
+  if (req.user.role !== 'patient') throw new AppError(403, 'Only patients can do this.');
+  next();
+}
+
+module.exports = { requireAuth, requireDoctor, requirePatient, COOKIE_NAME };

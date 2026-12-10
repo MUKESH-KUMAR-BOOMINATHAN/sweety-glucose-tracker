@@ -7,12 +7,14 @@ import { validateRegister } from '../utils/validation.js';
 export default function RegisterPage() {
   const { user, register } = useAuth();
 
-  const [values, setValues] = useState({ name: '', email: '', password: '' });
+  const [values, setValues] = useState({ name: '', email: '', password: '', inviteCode: '' });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
+  const [isDoctor, setIsDoctor] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to="/readings" replace />;
+  // "/" sends patients to Readings and doctors to My patients.
+  if (user) return <Navigate to="/" replace />;
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -24,7 +26,8 @@ export default function RegisterPage() {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const problems = validateRegister(values);
+    const role = isDoctor ? 'doctor' : 'patient';
+    const problems = validateRegister({ ...values, role });
     if (Object.keys(problems).length > 0) {
       setErrors(problems);
       return;
@@ -32,7 +35,10 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register(values.name.trim(), values.email.trim(), values.password);
+      await register(values.name.trim(), values.email.trim(), values.password, {
+        role,
+        inviteCode: isDoctor ? values.inviteCode.trim() : undefined,
+      });
       // Registering also logs the user in, so the <Navigate> above takes over.
     } catch (err) {
       // The server names the field when it can (for example the email is already taken),
@@ -82,6 +88,29 @@ export default function RegisterPage() {
           onChange={handleChange}
           error={errors.password}
         />
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={isDoctor}
+            onChange={(event) => {
+              setIsDoctor(event.target.checked);
+              setErrors((current) => ({ ...current, inviteCode: undefined }));
+            }}
+          />
+          I am a doctor
+        </label>
+        {isDoctor && (
+          <FormField
+            id="inviteCode"
+            label="Doctor invite code"
+            type="password"
+            autoComplete="off"
+            hint="Ask the administrator of this system for the code. Patients do not need one."
+            value={values.inviteCode}
+            onChange={handleChange}
+            error={errors.inviteCode}
+          />
+        )}
         <button type="submit" className="button" disabled={submitting}>
           {submitting ? 'Creating account...' : 'Sign up'}
         </button>

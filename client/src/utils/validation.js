@@ -34,7 +34,7 @@ export function validateReading({ date, slot, value }, today) {
   return errors;
 }
 
-export function validateRegister({ name, email, password }) {
+export function validateRegister({ name, email, password, role = 'patient', inviteCode = '' }) {
   const errors = {};
 
   if (!name.trim()) errors.name = 'Please enter your name.';
@@ -46,6 +46,8 @@ export function validateRegister({ name, email, password }) {
   if (!password) errors.password = 'Please enter a password.';
   else if (password.length < 8) errors.password = 'Password must be at least 8 characters.';
   else if (password.length > 72) errors.password = 'Password must be 72 characters or fewer.';
+
+  if (role === 'doctor' && !inviteCode.trim()) errors.inviteCode = 'Please enter the doctor invite code.';
 
   return errors;
 }

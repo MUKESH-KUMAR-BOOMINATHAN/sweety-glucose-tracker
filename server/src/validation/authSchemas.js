@@ -16,6 +16,19 @@ const registerSchema = z.object({
     .string({ message: 'Please enter a password.' })
     .min(8, 'Password must be at least 8 characters.')
     .max(72, 'Password must be 72 characters or fewer.'),
+  // Patient unless the person says doctor AND knows the invite code (checked in authService).
+  role: z.enum(['patient', 'doctor'], { message: 'Please choose an account type.' }).default('patient'),
+  inviteCode: z.string().trim().max(200, 'The invite code is not valid.').optional(),
+});
+
+// The email of the doctor a patient wants to share their readings with.
+const shareWithDoctorSchema = z.object({
+  email: z
+    .string({ message: 'Please enter the doctor\'s email.' })
+    .trim()
+    .toLowerCase()
+    .min(1, 'Please enter the doctor\'s email.')
+    .email('Please enter a valid email address.'),
 });
 
 const loginSchema = z.object({
@@ -37,4 +50,4 @@ function parseOrThrow(schema, body) {
   return result.data;
 }
 
-module.exports = { registerSchema, loginSchema, parseOrThrow };
+module.exports = { registerSchema, loginSchema, shareWithDoctorSchema, parseOrThrow };

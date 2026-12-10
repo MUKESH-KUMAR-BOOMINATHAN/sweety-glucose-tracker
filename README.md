@@ -24,7 +24,7 @@ readings a day** (one per time slot) and view **daily, month-to-date and monthly
 - **Readings.** Add, view, edit and delete readings (date, time slot, value in mg/dl). The four slots are *Morning (fasting)*, *After breakfast*, *After lunch* and *After dinner*.
 - **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
 - **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
-- **Doctor role (bonus).** A doctor account sees only the patients assigned to them and can open each patient's readings and full report, read-only. See [Doctor role](#doctor-role).
+- **Doctor role (bonus).** Doctors sign up in the app with a secret invite code. Patients choose which doctor can see their readings (and can stop at any time). A doctor sees only those patients, read-only. See [Doctor role](#doctor-role).
 - **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role, Redis caching of report results and a BullMQ daily reminder job and React Testing Library tests for the reading form.
 
 ## Quick start (Docker, one command)
@@ -42,7 +42,8 @@ Then open **http://localhost:4000** and log in with the demo account:
 | Email | `demo@sweety.app` |
 | Password | `Demo@1234` |
 
-A demo doctor is created too. Log in as `doctor@sweety.app` / `Doctor@1234` to see the demo patient's report.
+A demo doctor is created too. Log in as `doctor@sweety.app` / `Doctor@1234` to see the demo patient's report. To try doctor
+sign-up, tick *I am a doctor* on the Sign up page and use the invite code `demo-doctor-invite`.
 
 On start the app container applies the database migrations and loads the demo data (safe to repeat).
 Stop with `Ctrl+C`; `docker compose down` removes the containers (the data stays in a Docker volume;
@@ -142,6 +143,7 @@ All variables the server reads are listed, with comments, in [`server/.env.examp
 | `CLIENT_ORIGIN` | no | Address of the React dev server (CORS). |
 | `APP_TIMEZONE` | no (`Asia/Kolkata`) | What "today" means for the future-date rule and reports. |
 | `COOKIE_SECURE` | no | `Secure` flag of the login cookie; defaults to on in production. |
+| `DOCTOR_INVITE_CODE` | for doctor sign-up | Secret code that lets a doctor sign up. Empty = doctor sign-up is off. |
 | `REDIS_URL` | no | Redis address (`redis://localhost:6379`). Empty = run without Redis. |
 | `REMINDER_CRON` | no (`0 20 * * *`) | When the daily reminder job runs (cron syntax, in `APP_TIMEZONE`). Needs Redis. |
 | `STATIC_DIR` | no | Folder with the built React app, served when present. |
@@ -239,19 +241,32 @@ today** and writes a log line for each:
 
 ## Doctor role
 
-- A user is a `patient` (default) or a `doctor` (`users.role`). **Sign-up always creates a patient**, even if a role is
-  sent, so nobody can make themselves a doctor.
-- A doctor sees only patients linked to them in the `doctor_patients` table. Anything else is a 404.
-- The demo seed creates `doctor@sweety.app` (password `Doctor@1234`) assigned to the demo patient.
-- To make a real doctor: register normally, then run this from `server/`. There is no admin screen.
+- A user is a `patient` (default) or a `doctor` (`users.role`, enforced by the database).
+- **Doctors sign up in the app, with a secret invite code.** On the Sign up page, tick **I am a doctor** and enter the code. The
+  admin sets the code in `DOCTOR_INVITE_CODE` and gives it only to real doctors. With no code configured, doctor sign-up is
+  switched off. A wrong or missing code gets the same 403 and creates nothing, and the code is checked before the email, so it
+  cannot be used to find out which emails are registered. Sign-up and login are rate limited against code guessing.
+- **Patients decide who sees their readings.** On the **Profile** page, under *My doctors*, a patient adds a doctor by email and
+  can press **Stop sharing** at any time, which removes the doctor's access at once. A doctor therefore only ever sees patients
+  who chose to share, and never gets a way to look up other accounts.
+- A doctor sees only linked patients (the `doctor_patients` table). Anyone else is a 404. Doctor access is read-only.
+- Demo: `doctor@sweety.app` / `Doctor@1234` is already linked to the demo patient. The Docker demo's invite code is
+  `demo-doctor-invite`, so you can also try the doctor sign-up yourself (change it for anything real).
+- An admin shortcut still exists for ops work: `npm run make-doctor -- doctor@example.com [patient@example.com]` (from `server/`)
+  turns an existing account into a doctor and can link a patient without the patient's action.
 
-```bash
-npm run make-doctor -- doctor@example.com                       # turn an account into a doctor
-npm run make-doctor -- doctor@example.com patient@example.com   # ...and assign that patient
-```
+In the app a doctor lands on **My patients** and opens a patient's report: the same report the patient sees, including their own
+glucose targets. It is read-only.
 
-In the app a doctor lands on **My patients**, and opens a patient's report: the same report the patient sees,
-including their own glucose targets. It is read-only.
+### Sharing API (patients only; doctors get 403)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/my-doctors` | The doctors I share my readings with |
+| POST | `/api/my-doctors` | Share with a doctor `{ email }` (201). 404 if no doctor has that email, 409 if already shared. |
+| DELETE | `/api/my-doctors/:doctorId` | Stop sharing (204) |
+
+`POST /api/auth/register` also accepts `role` (`patient` or `doctor`) and, for a doctor, `inviteCode`.
 
 ### Doctor API (doctor login required; patients get 403)
 
@@ -310,9 +325,10 @@ and the **database** enforces constraints. That is what makes each layer easy to
   zone. A patient who already logged 4 readings is skipped.
 - **Cache invalidation clears every date of the user, not just the changed one.** A reading can move between dates, and the
   month-to-date and previous-month figures span many dates, so clearing all of a user's reports is the simple, safe choice.
-- **Doctors are assigned by an admin command, not by the patient or the doctor.** The assignment does not say how, and letting
-  a doctor add any patient by email would expose other people's health data without consent. A patient-approved invite would be
-  the next step.
+- **Doctor sign-up is protected by a shared invite code, and patients choose their doctor.** The assignment does not say how
+  doctors get accounts. A public "I am a doctor" button would let anyone read patient data, so a secret code (set by the
+  administrator) guards it, and a doctor only sees patients who added them by email. This is simple and safe for a small
+  deployment; a larger one would verify doctors individually (see below).
 - **Another user's reading returns 404, not 403**, so the app never confirms that it exists.
 - **Emails are case-insensitive** and stored in lower case.
 - **The value may be sent as a number or as a plain digit string** (`145` or `"145"`); decimals such as `145.5` are rejected.
@@ -340,7 +356,8 @@ and the **database** enforces constraints. That is what makes each layer easy to
 - More frontend tests (the report page, login and sign-up, the doctor pages) and CI that runs both test suites on every push.
 - A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
 - TypeScript, an accessibility audit, and a check of the phone layout on real devices.
-- The other bonus tasks: a real notification (email or push) in the reminder job, a separate worker process, and per-user reminder times. For the doctor role: patient-approved invites, and an audit log of who viewed a patient's data.
+- The other bonus tasks: a real notification (email or push) in the reminder job, a separate worker process, and per-user reminder times. For the doctor role: a single-use invite per doctor and a check of their medical licence instead of one shared code, the doctor
+  asking and the patient approving, and an audit log of who viewed a patient's data.
 - Support for mmol/L as well as mg/dl, and per-user time zones.
 
 ## Troubleshooting

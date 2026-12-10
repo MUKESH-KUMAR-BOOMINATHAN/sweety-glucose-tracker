@@ -48,6 +48,9 @@ services:
       # A demo value so the project starts with no setup. Use your own long random secret for
       # anything real (set JWT_SECRET in your shell or in a .env file next to this file).
       REDIS_URL: redis://redis:6379
+      # A demo value, published in the README so the demo doctor sign-up can be tried. For anything
+      # real, set your own secret (DOCTOR_INVITE_CODE in your shell or a .env file next to this file).
+      DOCTOR_INVITE_CODE: ${DOCTOR_INVITE_CODE:-demo-doctor-invite}
       JWT_SECRET: ${JWT_SECRET:-demo-secret-change-me-before-real-use}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
       # This demo is served over plain http://localhost, so the login cookie cannot be "Secure".

@@ -28,12 +28,13 @@ async function setup() {
 }
 
 describe('doctor role', () => {
-  test('sign-up cannot make a doctor, even if role is sent', async () => {
+  test('sign-up as a doctor without a valid invite is refused (see doctorSignup.test.js)', async () => {
     const res = await request(app)
       .post('/api/auth/register')
       .send({ name: 'Sneaky', email: 's@test.com', password: 'secret123', role: 'doctor' })
-      .expect(201);
-    expect(res.body.role).toBe('patient');
+      .expect(403);
+    expect(res.body.error.field).toBe('inviteCode');
+    expect((await pool.query('SELECT 1 FROM users')).rowCount).toBe(0);
   });
 
   test('/me tells the client the role', async () => {
