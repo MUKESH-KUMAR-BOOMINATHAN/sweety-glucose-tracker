@@ -2,11 +2,14 @@ const bcrypt = require('bcrypt');
 const { pool } = require('./pool');
 const config = require('../config');
 const { generateReadings } = require('./seedData');
+const doctorService = require('../services/doctorService');
 const { getReportRanges, todayInTz } = require('../utils/dates');
 
 // The demo account the reviewer can log in with. These are published on purpose (README),
 // so they must never be used for a real account.
 const DEMO_USER = { name: 'Demo Patient', email: 'demo@sweety.app', password: 'Demo@1234' };
+// A demo doctor who can view the demo patient's reports. Also published on purpose.
+const DEMO_DOCTOR = { name: 'Dr. Demo', email: 'doctor@sweety.app', password: 'Doctor@1234' };
 
 // Creates (or refreshes) the demo user and gives them readings for the whole previous month
 // plus the current month up to `today`, so every report has data on first login.
@@ -45,7 +48,17 @@ async function seed({ today = todayInTz() } = {}) {
       [userId, readings.map((r) => r.date), readings.map((r) => r.slot), readings.map((r) => r.value)],
     );
 
+    // The demo doctor: created or refreshed the same way, then assigned to the demo patient.
+    const doctorHash = await bcrypt.hash(DEMO_DOCTOR.password, config.bcryptCost);
+    await client.query(
+      `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, 'doctor')
+       ON CONFLICT (email) DO UPDATE
+         SET name = EXCLUDED.name, password_hash = EXCLUDED.password_hash, role = 'doctor'`,
+      [DEMO_DOCTOR.name, DEMO_DOCTOR.email, doctorHash],
+    );
+
     await client.query('COMMIT');
+    await doctorService.assign(DEMO_DOCTOR.email, DEMO_USER.email);
     return { userId, readingCount: readings.length, from: previousMonth.from, to: today };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -55,13 +68,14 @@ async function seed({ today = todayInTz() } = {}) {
   }
 }
 
-module.exports = { seed, DEMO_USER };
+module.exports = { seed, DEMO_USER, DEMO_DOCTOR };
 
 // Run directly with `npm run seed`; importing this file (e.g. from tests) does not run it.
 if (require.main === module) {
   seed()
     .then(({ readingCount, from, to }) => {
       console.log(`Seeded demo user ${DEMO_USER.email} (password: ${DEMO_USER.password})`);
+      console.log(`Seeded demo doctor ${DEMO_DOCTOR.email} (password: ${DEMO_DOCTOR.password}), assigned to the demo user`);
       console.log(`${readingCount} readings from ${from} to ${to}`);
     })
     .catch((err) => {

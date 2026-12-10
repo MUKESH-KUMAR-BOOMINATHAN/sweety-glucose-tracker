@@ -11,7 +11,7 @@ function assertTestDatabase() {
 // Empty every table so each test starts from a clean slate.
 async function resetDb() {
   assertTestDatabase();
-  await pool.query('TRUNCATE users, readings RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE users, readings, doctor_patients RESTART IDENTITY CASCADE');
 }
 
 // Close the pool so Jest can exit instead of hanging on open connections.

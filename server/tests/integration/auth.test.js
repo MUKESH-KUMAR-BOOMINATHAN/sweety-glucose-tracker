@@ -15,7 +15,7 @@ describe('POST /api/auth/register', () => {
     const res = await request(app).post('/api/auth/register').send(defaultUser);
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ id: expect.any(Number), name: 'Asha', email: 'asha@test.com' });
+    expect(res.body).toEqual({ id: expect.any(Number), name: 'Asha', email: 'asha@test.com', role: 'patient' });
     expect(JSON.stringify(res.body)).not.toMatch(/password|hash/i);
   });
 
@@ -138,7 +138,7 @@ describe('GET /api/auth/me', () => {
     const res = await agent.get('/api/auth/me');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: expect.any(Number), name: 'Asha', email: 'asha@test.com' });
+    expect(res.body).toEqual({ id: expect.any(Number), name: 'Asha', email: 'asha@test.com', role: 'patient' });
   });
 
   test('rejects a forged token', async () => {

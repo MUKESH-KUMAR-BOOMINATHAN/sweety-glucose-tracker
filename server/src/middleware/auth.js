@@ -23,4 +23,10 @@ async function requireAuth(req, res, next) {
   next();
 }
 
-module.exports = { requireAuth, COOKIE_NAME };
+// Use after requireAuth. Patients get 403 on doctor-only routes.
+function requireDoctor(req, res, next) {
+  if (req.user.role !== 'doctor') throw new AppError(403, 'Only doctors can do this.');
+  next();
+}
+
+module.exports = { requireAuth, requireDoctor, COOKIE_NAME };

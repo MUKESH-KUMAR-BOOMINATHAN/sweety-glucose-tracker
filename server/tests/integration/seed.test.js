@@ -1,6 +1,6 @@
 const request = require('supertest');
 const app = require('../../src/app');
-const { seed, DEMO_USER } = require('../../src/db/seed');
+const { seed, DEMO_USER, DEMO_DOCTOR } = require('../../src/db/seed');
 const { generateReadings } = require('../../src/db/seedData');
 const { pool, resetDb, closeDb } = require('../helpers/db');
 const { registerAndLogin } = require('../helpers/auth');
@@ -31,12 +31,12 @@ describe('seed', () => {
     expect(rows[0].password_hash).toMatch(/^\$2[aby]\$\d{2}\$/);
   });
 
-  test('is safe to run repeatedly: no duplicate user or readings', async () => {
+  test('is safe to run repeatedly: no duplicate users (patient + doctor) or readings', async () => {
     await seed({ today: TODAY });
     await seed({ today: TODAY });
     await seed({ today: TODAY });
 
-    expect(await count('SELECT COUNT(*)::int AS n FROM users')).toBe(1);
+    expect(await count('SELECT COUNT(*)::int AS n FROM users')).toBe(2);
     expect(await count('SELECT COUNT(*)::int AS n FROM readings')).toBe(EXPECTED);
   });
 
@@ -117,7 +117,7 @@ describe('seed', () => {
       allow.restore();
       env.restore();
     }
-    expect(await count('SELECT COUNT(*)::int AS n FROM users')).toBe(1);
+    expect(await count('SELECT COUNT(*)::int AS n FROM users')).toBe(2);
   });
 
   test('if saving the readings fails halfway, everything is rolled back and nothing is left open', async () => {
@@ -211,5 +211,18 @@ describe('seed: the demo user can use the app', () => {
     const res = await addReading(demo, { date, slot: free, value: 110 });
 
     expect(res.status).toBe(201);
+  });
+});
+
+describe('seed: demo doctor', () => {
+  test('creates a doctor assigned to the demo patient, and repeating adds no duplicate link', async () => {
+    await seed({ today: TODAY });
+    await seed({ today: TODAY });
+
+    const { rows } = await pool.query(
+      `SELECT d.role, d.email AS doctor_email, p.email AS patient_email
+       FROM doctor_patients dp JOIN users d ON d.id = dp.doctor_id JOIN users p ON p.id = dp.patient_id`,
+    );
+    expect(rows).toEqual([{ role: 'doctor', doctor_email: DEMO_DOCTOR.email, patient_email: DEMO_USER.email }]);
   });
 });

@@ -12,7 +12,7 @@ const TOKEN_TTL_SECONDS = 24 * 60 * 60; // 1 day
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_COST);
 
 // Only these columns ever leave the server. password_hash is never included.
-const toPublicUser = (row) => ({ id: row.id, name: row.name, email: row.email });
+const toPublicUser = (row) => ({ id: row.id, name: row.name, email: row.email, role: row.role });
 
 async function register({ name, email, password }) {
   const existing = await pool.query('SELECT 1 FROM users WHERE email = $1', [email]);
@@ -22,7 +22,7 @@ async function register({ name, email, password }) {
 
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   const { rows } = await pool.query(
-    'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',
+    'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email, role',
     [name, email, passwordHash],
   );
   return toPublicUser(rows[0]);
@@ -30,7 +30,7 @@ async function register({ name, email, password }) {
 
 async function login({ email, password }) {
   const { rows } = await pool.query(
-    'SELECT id, name, email, password_hash FROM users WHERE email = $1',
+    'SELECT id, name, email, role, password_hash FROM users WHERE email = $1',
     [email],
   );
   const user = rows[0];
@@ -43,7 +43,7 @@ async function login({ email, password }) {
 }
 
 async function findById(id) {
-  const { rows } = await pool.query('SELECT id, name, email FROM users WHERE id = $1', [id]);
+  const { rows } = await pool.query('SELECT id, name, email, role FROM users WHERE id = $1', [id]);
   return rows[0] ? toPublicUser(rows[0]) : null;
 }
 

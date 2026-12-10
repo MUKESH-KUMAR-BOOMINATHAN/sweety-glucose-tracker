@@ -10,6 +10,7 @@ const authRoutes = require('./routes/auth');
 const readingRoutes = require('./routes/readings');
 const reportRoutes = require('./routes/reports');
 const profileRoutes = require('./routes/profile');
+const doctorRoutes = require('./routes/doctor');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -36,6 +37,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/readings', readingRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/doctor', doctorRoutes);
 
 // Serve the built React app when it is present (the Docker image puts it in `public/`).
 // In development the Vite dev server does this instead, so this block does nothing there.
