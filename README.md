@@ -1,131 +1,259 @@
 # Sweety - Blood Glucose Tracker
 
-A small web app where a diabetes patient records up to 4 blood glucose readings a day
-and views daily and monthly reports.
+Sweety is a small web app for a diabetes patient. After signing up, they record up to **4 blood glucose
+readings a day** (one per time slot) and view **daily, month-to-date and monthly reports**.
 
-**Stack:** Node.js + Express, PostgreSQL, React (Vite).
+**Stack:** Node.js + Express (API) · PostgreSQL · React + Vite (frontend) · Recharts · Jest + supertest (tests) · Docker
 
-> Work in progress. Full install, run and test instructions will be added as the project is built.
+![Reports page with the monthly chart](docs/screenshots/05-reports-and-chart.png)
 
-## Database (PostgreSQL via Docker)
+<details>
+<summary>More screenshots</summary>
 
-```bash
-docker compose up -d db      # start PostgreSQL on localhost:5432
-docker compose ps            # wait until the db service is "healthy"
-docker compose down          # stop (data is kept in a volume)
-```
-
-## Server setup
-
-```bash
-cd server
-npm install
-cp .env.example .env         # then edit values (set a real JWT_SECRET)
-npm run migrate              # creates the tables (safe to run repeatedly)
-npm run dev                  # API on http://localhost:4000, check /api/health
-```
-
-To migrate the test database as well: `NODE_ENV=test npm run migrate`
-(on Windows PowerShell: `$env:NODE_ENV="test"; npm run migrate`).
-
-## API: authentication
-
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Create an account `{ name, email, password }`, logs the user in (201) |
-| POST | `/api/auth/login` | Log in `{ email, password }`, sets an httpOnly cookie (200) |
-| POST | `/api/auth/logout` | Clears the cookie (204) |
-| GET | `/api/auth/me` | Current user, or 401 if not logged in |
-
-Errors always look like `{ "error": { "message": "...", "field": "email" } }`.
-Passwords are hashed with bcrypt; the login token is a JWT stored in an httpOnly cookie.
-
-## Running the tests
-
-Tests use a **separate database** (`sweety_test`, created by the Docker init script), so they never touch your real data.
-
-```bash
-docker compose up -d db      # database must be running
-cd server
-npm test                     # migrates the test DB, then runs all unit + integration tests
-```
-
-Make sure `TEST_DATABASE_URL` is set in `server/.env` (see `.env.example`).
-
-## API: readings (login required)
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/readings?page=1&limit=20&from=&to=` | Your readings, newest day first (paginated; `from`/`to` optional `YYYY-MM-DD`) |
-| POST | `/api/readings` | Create `{ date, slot, value }` (201) |
-| PUT | `/api/readings/:id` | Update your reading (200) |
-| DELETE | `/api/readings/:id` | Delete your reading (204) |
-
-`slot` is one of `morning_fasting`, `after_breakfast`, `after_lunch`, `after_dinner`.
-`value` is a whole number from 40 to 600 (mg/dl). A reading that belongs to someone else returns 404.
-
-| Rule | Message | Status |
-|---|---|---|
-| Value required | Please enter a glucose value. | 400 |
-| Whole number 40-600 | Value must be between 40 and 600 mg/dl. | 400 |
-| Date not in the future | Date cannot be in the future. | 400 |
-| Max 4 readings per day | You can add only 4 readings per day. | 409 |
-| One reading per slot per day | You already have an After lunch reading for this date. | 409 |
-
-## API: reports (login required)
-
-`GET /api/reports?date=YYYY-MM-DD` (date defaults to today; it cannot be in the future).
-
-| Report | Date range (example: selected date 15 Oct 2026) |
+| | |
 |---|---|
-| `daily` | the selected date: 15 Oct 2026 (also lists each reading with its slot) |
-| `monthToDate` | 1st of the month to the selected date: 1 Oct - 15 Oct 2026 |
-| `previousMonth` | the whole calendar month before: 1 Sep - 30 Sep 2026 |
+| ![Login](docs/screenshots/01-login.png) | ![Sign up](docs/screenshots/07-sign-up.png) |
+| ![Readings list](docs/screenshots/02-readings-list.png) | ![Validation: value out of range](docs/screenshots/03-validation-value-range.png) |
+| ![Validation: duplicate slot](docs/screenshots/04-validation-duplicate-slot.png) | ![Empty state](docs/screenshots/06-reports-empty-state.png) |
 
-Each report has `stats`: `{ count, highest, lowest, average }`. The average is rounded to 1 decimal.
-With no readings, `count` is `0` and the other three are `null` (the UI shows an empty state).
+</details>
 
-## Demo data (seed script)
+## Features
+
+- **Sign up and log in.** Passwords are hashed with bcrypt. The login token is a JWT in an httpOnly cookie. Each user sees only their own readings.
+- **Readings.** Add, view, edit and delete readings (date, time slot, value in mg/dl). The four slots are *Morning (fasting)*, *After breakfast*, *After lunch* and *After dinner*.
+- **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
+- **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
+- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), and Docker (`docker-compose.yml` starts the database *and* the app).
+
+## Quick start (Docker, one command)
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) running.
 
 ```bash
-cd server
-npm run seed
+docker compose up --build
 ```
 
-Creates a demo account with realistic readings for the **whole previous month and the current month up to today**, so every report has data on first login.
+Then open **http://localhost:4000** and log in with the demo account:
 
 | | |
 |---|---|
 | Email | `demo@sweety.app` |
 | Password | `Demo@1234` |
 
-- Safe to run as often as you like: it resets the demo user's readings without creating duplicates, and never touches other users' data.
-- The password is stored as a bcrypt hash, like any real account.
-- Most days have all 4 readings; a few have fewer, and some have none, so you can see partial days and the empty state.
-- The data is the same on every run, and a given date always gets the same readings.
-- It refuses to run when `NODE_ENV=production`.
+On start the app container applies the database migrations and loads the demo data (safe to repeat).
+Stop with `Ctrl+C`; `docker compose down` removes the containers (the data stays in a Docker volume;
+add `-v` to delete it too).
 
-## Client (React + Vite)
+## Development setup (without the app container)
+
+**Prerequisites:** Node.js **20.19 or newer** (or 22.12+; developed on 24), npm, and Docker (only for the PostgreSQL database).
+
+### 1. Database
+
+```bash
+docker compose up -d db      # PostgreSQL 16 on localhost:5432
+docker compose ps            # wait until it says "healthy"
+```
+
+This also creates a second database, `sweety_test`, used only by the tests.
+
+### 2. Server (API on http://localhost:4000)
+
+```bash
+cd server
+npm install
+cp .env.example .env         # Windows PowerShell: Copy-Item .env.example .env
+```
+
+Open `server/.env` and set `JWT_SECRET` to a long random value (the file explains how). The database
+settings already match `docker-compose.yml`. Then:
+
+```bash
+npm run migrate              # creates the tables (safe to run repeatedly)
+npm run seed                 # optional: the demo user and sample readings
+npm run dev                  # starts the API; check http://localhost:4000/api/health
+```
+
+### 3. Client (React app on http://localhost:5173)
+
+In a second terminal:
 
 ```bash
 cd client
 npm install
-npm run dev        # http://localhost:5173  (the API must be running on port 4000)
-npm run build      # production build into client/dist
+npm run dev
 ```
 
-In development, Vite forwards every `/api` request to the Express server on port 4000
-(see `client/vite.config.js`), so the page and the API share one origin. That is why the
-login cookie works without any CORS setup.
+Vite forwards every `/api` request to the server on port 4000 (see `client/vite.config.js`), so the page
+and the API look like one origin. That is why the login cookie works without any CORS setup.
+`npm run build` creates the production build in `client/dist`.
 
-Try it: start the database, the server (`cd server && npm run dev`) and the client, then log in
-with the demo account from the seed script (`demo@sweety.app` / `Demo@1234`).
+## Running the tests
 
-## Using the app
+```bash
+docker compose up -d db      # the database must be running
+cd server
+npm test
+```
 
-| Page | What you can do |
+`npm test` first applies the migrations to the **test database** (`TEST_DATABASE_URL`, kept separate so
+tests can empty its tables safely), then runs every test, one file at a time. It includes:
+
+- **Unit tests:** validation rules and their exact messages, date handling and time zones, the report
+  date ranges (checked for every day from 2024 to 2028), and the demo-data generator.
+- **Integration tests:** real HTTP requests through Express to a real database. They cover signup and login,
+  all five validation rules, editing, deleting, ownership (one user can never touch another's data),
+  pagination, the reports, the seed script, and serving the built app.
+
+The browser app has no automated test runner; it was checked by driving it in a real browser.
+
+## Environment variables
+
+All variables the server reads are listed, with comments, in [`server/.env.example`](server/.env.example).
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET` | yes | Signs the login tokens. Use a long random value. |
+| `DATABASE_URL` | yes | The development database. |
+| `TEST_DATABASE_URL` | for tests | A **separate** database the tests may empty. |
+| `PORT` | no (4000) | Port of the API. |
+| `NODE_ENV` | no | `development`, `test` or `production`. |
+| `CLIENT_ORIGIN` | no | Address of the React dev server (CORS). |
+| `APP_TIMEZONE` | no (`Asia/Kolkata`) | What "today" means for the future-date rule and reports. |
+| `COOKIE_SECURE` | no | `Secure` flag of the login cookie; defaults to on in production. |
+| `STATIC_DIR` | no | Folder with the built React app, served when present. |
+| `ALLOW_DEMO_SEED` | no | Lets the seed script run when `NODE_ENV=production`. |
+
+## Validation rules
+
+| Rule | Message | Status | Where it is enforced |
+|---|---|---|---|
+| Value is required | Please enter a glucose value. | 400 | browser, API |
+| Whole number from 40 to 600 | Value must be between 40 and 600 mg/dl. | 400 | browser, API, database `CHECK` |
+| Date cannot be in the future | Date cannot be in the future. | 400 | browser, API |
+| Maximum 4 readings per day | You can add only 4 readings per day. | 409 | API |
+| One reading per slot per day | You already have an After lunch reading for this date. | 409 | API, database `UNIQUE` |
+
+The first three can be checked from the input alone. The last two need the saved data, so the server checks
+them and the form shows its message under the right field. The browser can always be bypassed, so the API
+validates everything again, and the database enforces the important rules as a final safety net.
+
+## API reference
+
+Errors always look like `{ "error": { "message": "...", "field": "email" } }` (`field` only when it applies).
+
+### Authentication
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Create an account `{ name, email, password }` and log in (201) |
+| POST | `/api/auth/login` | Log in `{ email, password }`; sets the httpOnly cookie (200). Rate limited. |
+| POST | `/api/auth/logout` | Clears the cookie (204) |
+| GET | `/api/auth/me` | The current user, or 401 |
+
+### Readings (login required)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/readings?page=1&limit=20&from=&to=` | Your readings, newest day first, paginated. `from` / `to` are optional `YYYY-MM-DD`. Returns `{ data, page, limit, total, totalPages }`. |
+| POST | `/api/readings` | Create `{ date, slot, value }` (201) |
+| PUT | `/api/readings/:id` | Update your reading (200) |
+| DELETE | `/api/readings/:id` | Delete your reading (204) |
+
+`slot` is one of `morning_fasting`, `after_breakfast`, `after_lunch`, `after_dinner`. A reading that belongs to
+someone else returns 404.
+
+### Reports (login required)
+
+`GET /api/reports?date=YYYY-MM-DD` (the date defaults to today and cannot be in the future).
+
+| Report | Date range (example: selected date 15 Oct 2026) |
 |---|---|
-| **Readings** | Add a reading (date, time slot, value in mg/dl), edit or delete it, and page through the list. Validation messages appear under the field they belong to. |
-| **Reports** | Pick a date to see the **Daily**, **Month to date** and **Previous month** reports (highest, lowest, average to 1 decimal, count), the day's readings with their slots, and a line chart of the month with a table view of the same data. |
+| `daily` | the selected date: 15 Oct 2026 (also lists each reading with its slot) |
+| `monthToDate` | the 1st of the month to the selected date: 1 Oct – 15 Oct 2026 |
+| `previousMonth` | the whole previous calendar month: 1 Sep – 30 Sep 2026 |
 
-The chart is loaded on demand (it is a separate file), so the rest of the app stays small.
+Each report has `stats: { count, highest, lowest, average }`, with the average rounded to 1 decimal. With no
+readings, `count` is `0` and the other three are `null`, and the UI shows a friendly empty state.
+
+## Project structure
+
+```
+.
+├── docker-compose.yml        # PostgreSQL, and the whole app (docker compose up --build)
+├── Dockerfile                # builds the React app, then serves it from the API
+├── server/                   # Node.js + Express API
+│   ├── src/
+│   │   ├── app.js            # builds the Express app (middleware, routes)
+│   │   ├── server.js         # starts it
+│   │   ├── config.js         # reads and checks environment variables
+│   │   ├── routes/           # HTTP only: auth, readings, reports, health
+│   │   ├── validation/       # input rules and their exact messages (zod)
+│   │   ├── services/         # business rules and SQL
+│   │   ├── middleware/       # requireAuth, error handler
+│   │   ├── utils/            # AppError, date helpers
+│   │   └── db/               # connection pool, migrations, seed script
+│   └── tests/                # Jest: unit/ and integration/
+└── client/                   # React app (Vite)
+    └── src/
+        ├── api/              # the only code that talks to the server
+        ├── context/          # who is logged in
+        ├── components/       # forms, tables, chart, navigation
+        ├── pages/            # login, register, readings, reports
+        └── utils/            # validation and date helpers
+```
+
+The server keeps three layers apart on purpose: **routes** know about HTTP, **services** know about rules and SQL,
+and the **database** enforces constraints. That is what makes each layer easy to test on its own.
+
+## Notes
+
+### Assumptions
+
+- **"Today" uses a configured time zone** (`APP_TIMEZONE`, default `Asia/Kolkata`), not UTC. Using UTC would reject a
+  reading entered after midnight in India as "in the future" for the first 5.5 hours of each day. The date box in the
+  browser uses the computer's own time zone; if the two differ, the server's answer wins.
+- **"Monthly" means the whole calendar month before the selected date's month.** For 15 Oct 2026 that is 1–30 Sep 2026.
+  January looks back at December of the previous year, and leap years work.
+- **Report dates cannot be in the future**, the same rule as for readings.
+- **"Maximum 4 per day" is checked before "one per slot".** With exactly four slots, a full day would otherwise always say
+  "duplicate", so this order shows the message the assignment asks for.
+- **Editing a reading follows the same rules** as creating one, ignoring the reading itself (so changing only its value never
+  clashes with its own slot).
+- **Another user's reading returns 404, not 403**, so the app never confirms that it exists.
+- **Emails are case-insensitive** and stored in lower case.
+- **The value may be sent as a number or as a plain digit string** (`145` or `"145"`); decimals such as `145.5` are rejected.
+- **Empty periods report `count: 0` and `null` for the other numbers**, not zeros, so the UI can show an empty state.
+- **The chart connects the points across days with no reading**; the dots mark the real readings, and a table view of the
+  same numbers is under the chart.
+- **Demo data** is generated with seeded random numbers, so it is the same on every run.
+
+### Design decisions
+
+- **Plain SQL with `pg`** (no ORM) and numbered migration files, so the schema and queries are easy to read.
+- **Rules in three places:** the API validates for friendly messages, and the database `CHECK` / `UNIQUE` constraints guarantee
+  correctness even if a request races past the API check.
+- **The login token is in an httpOnly cookie** (not localStorage), so page scripts cannot read it. It uses `SameSite=Lax`, is
+  `Secure` in production, and login attempts are rate limited.
+- **Login errors are identical** for an unknown email and a wrong password, and both take similar time.
+- **Tests use a separate database** and refuse to run against anything that is not clearly a test database.
+- **The chart is colour-blind safe** (the palette was validated) and has a table view, because some of its colours have low
+  contrast on white.
+
+### What I would improve with more time
+
+- Refresh tokens or revocable sessions, account lockout, email verification and password reset.
+- Lock the day's readings inside a transaction for stricter concurrency (the database `UNIQUE` rule already prevents duplicates).
+- Automated frontend tests (React Testing Library) and CI that runs the test suites on every push.
+- A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
+- TypeScript, an accessibility audit, and a check of the phone layout on real devices.
+- The other bonus tasks: caching reports in Redis, a BullMQ reminder job, and a doctor role.
+- Support for mmol/L as well as mg/dl, and per-user time zones.
+
+## Troubleshooting
+
+- **`docker compose` says it cannot connect:** start Docker Desktop and wait until it is running.
+- **Port 4000 or 5432 is already in use:** stop the other program, or change the left-hand port number in `docker-compose.yml`.
+- **The server exits with "Missing required environment variables":** you have not created `server/.env` (copy `.env.example`).
+- **Tests complain about the database:** make sure `docker compose up -d db` is running and `TEST_DATABASE_URL` is set.
