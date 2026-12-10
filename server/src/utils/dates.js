@@ -66,3 +66,14 @@ function eachDate(from, to) {
 }
 
 module.exports = { todayInTz, isValidDate, isFutureDate, getReportRanges, eachDate };
+
+// Whole years between a birth date and `today` (both 'YYYY-MM-DD'). The birthday counts on the
+// day itself: born 2000-03-10, on 2026-03-09 the age is 25, on 2026-03-10 it is 26.
+function ageOn(birthDate, today = todayInTz()) {
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  const hadBirthday = tm > bm || (tm === bm && td >= bd);
+  return ty - by - (hadBirthday ? 0 : 1);
+}
+
+module.exports.ageOn = ageOn;
