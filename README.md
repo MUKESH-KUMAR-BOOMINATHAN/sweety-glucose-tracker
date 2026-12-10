@@ -24,7 +24,7 @@ readings a day** (one per time slot) and view **daily, month-to-date and monthly
 - **Readings.** Add, view, edit and delete readings (date, time slot, value in mg/dl). The four slots are *Morning (fasting)*, *After breakfast*, *After lunch* and *After dinner*.
 - **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
 - **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
-- **Doctor role (bonus).** Doctors sign up in the app with a secret invite code. Patients choose which doctor can see their readings (and can stop at any time). A doctor sees only those patients, read-only. See [Doctor role](#doctor-role).
+- **Doctor role (bonus).** Doctors sign up in the app with a secret invite code. Patients find a doctor by search and send a connection request; the doctor must accept it. A doctor sees only accepted patients, read-only. See [Doctor role](#doctor-role).
 - **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role, Redis caching of report results and a BullMQ daily reminder job and React Testing Library tests for the reading form.
 
 ## Quick start (Docker, one command)
@@ -246,25 +246,31 @@ today** and writes a log line for each:
   admin sets the code in `DOCTOR_INVITE_CODE` and gives it only to real doctors. With no code configured, doctor sign-up is
   switched off. A wrong or missing code gets the same 403 and creates nothing, and the code is checked before the email, so it
   cannot be used to find out which emails are registered. Sign-up and login are rate limited against code guessing.
-- **Patients decide who sees their readings.** On the **Profile** page, under *My doctors*, a patient adds a doctor by email and
-  can press **Stop sharing** at any time, which removes the doctor's access at once. A doctor therefore only ever sees patients
-  who chose to share, and never gets a way to look up other accounts.
-- A doctor sees only linked patients (the `doctor_patients` table). Anyone else is a 404. Doctor access is read-only.
-- Demo: `doctor@sweety.app` / `Doctor@1234` is already linked to the demo patient. The Docker demo's invite code is
+- **Connecting is a two-step request, so both sides agree.**
+  1. The patient opens **Profile > My doctors**, types a doctor's name or email in the **search bar** and presses **Send request**.
+     (Search results show only a masked email such as `r***@mail.com`, and only doctors are ever listed.)
+  2. The request is **pending**. Until the doctor answers, the doctor can see *nothing* of the patient's data.
+  3. The doctor sees it on **My patients > Connection requests** and presses **Accept** or **Decline**.
+  4. After **Accept** the doctor sees the patient's readings and reports. A patient can **Cancel** a pending request or
+     **Stop sharing** at any time, which removes access at once. After a decline the patient may ask again.
+- Connections live in the `doctor_patients` table with a `status` of `pending` or `accepted`. Only `accepted` gives access; anyone
+  else, including a pending request, is a 404. Doctor access is read-only.
+- Demo: `doctor@sweety.app` / `Doctor@1234` is already connected to the demo patient (an accepted connection). The Docker demo's invite code is
   `demo-doctor-invite`, so you can also try the doctor sign-up yourself (change it for anything real).
 - An admin shortcut still exists for ops work: `npm run make-doctor -- doctor@example.com [patient@example.com]` (from `server/`)
-  turns an existing account into a doctor and can link a patient without the patient's action.
+  turns an existing account into a doctor and can link a patient as already accepted, without a request.
 
 In the app a doctor lands on **My patients** and opens a patient's report: the same report the patient sees, including their own
 glucose targets. It is read-only.
 
-### Sharing API (patients only; doctors get 403)
+### Connection API for patients (patients only; doctors get 403)
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/my-doctors` | The doctors I share my readings with |
-| POST | `/api/my-doctors` | Share with a doctor `{ email }` (201). 404 if no doctor has that email, 409 if already shared. |
-| DELETE | `/api/my-doctors/:doctorId` | Stop sharing (204) |
+| GET | `/api/my-doctors/search?q=` | Find doctors by name or email (2+ characters, up to 10). Each has `status`: `null`, `pending` or `accepted`. |
+| GET | `/api/my-doctors` | My connections: accepted doctors and pending requests |
+| POST | `/api/my-doctors` | Ask a doctor to connect `{ doctorId }` (201, status `pending`). 404 if not a doctor, 409 if already asked or connected. |
+| DELETE | `/api/my-doctors/:doctorId` | Cancel a pending request, or stop sharing (204) |
 
 `POST /api/auth/register` also accepts `role` (`patient` or `doctor`) and, for a doctor, `inviteCode`.
 
@@ -272,7 +278,10 @@ glucose targets. It is read-only.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/doctor/patients` | Assigned patients with reading count and last reading date |
+| GET | `/api/doctor/requests` | Pending connection requests from patients |
+| POST | `/api/doctor/requests/:patientId/accept` | Accept a request (204). The patient then appears in the list below. |
+| POST | `/api/doctor/requests/:patientId/decline` | Decline a request (204). It is deleted, so the patient may ask again. |
+| GET | `/api/doctor/patients` | Accepted patients with reading count and last reading date |
 | GET | `/api/doctor/patients/:id` | `{ patient, profile }` (body details and targets) |
 | GET | `/api/doctor/patients/:id/readings?page=&limit=&from=&to=` | The patient's readings, paginated |
 | GET | `/api/doctor/patients/:id/reports?date=` | The patient's daily / month-to-date / previous-month report |
@@ -327,7 +336,7 @@ and the **database** enforces constraints. That is what makes each layer easy to
   month-to-date and previous-month figures span many dates, so clearing all of a user's reports is the simple, safe choice.
 - **Doctor sign-up is protected by a shared invite code, and patients choose their doctor.** The assignment does not say how
   doctors get accounts. A public "I am a doctor" button would let anyone read patient data, so a secret code (set by the
-  administrator) guards it, and a doctor only sees patients who added them by email. This is simple and safe for a small
+  administrator) guards it, and a doctor only sees patients who sent a request that the doctor accepted. This is simple and safe for a small
   deployment; a larger one would verify doctors individually (see below).
 - **Another user's reading returns 404, not 403**, so the app never confirms that it exists.
 - **Emails are case-insensitive** and stored in lower case.
@@ -356,8 +365,8 @@ and the **database** enforces constraints. That is what makes each layer easy to
 - More frontend tests (the report page, login and sign-up, the doctor pages) and CI that runs both test suites on every push.
 - A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
 - TypeScript, an accessibility audit, and a check of the phone layout on real devices.
-- The other bonus tasks: a real notification (email or push) in the reminder job, a separate worker process, and per-user reminder times. For the doctor role: a single-use invite per doctor and a check of their medical licence instead of one shared code, the doctor
-  asking and the patient approving, and an audit log of who viewed a patient's data.
+- The other bonus tasks: a real notification (email or push) in the reminder job, a separate worker process, and per-user reminder times. For the doctor role: a single-use invite per doctor and a check of their medical licence instead of one shared code, doctors
+  also being able to invite a patient (the patient approving), notifications for new requests, and an audit log of who viewed a patient's data.
 - Support for mmol/L as well as mg/dl, and per-user time zones.
 
 ## Troubleshooting

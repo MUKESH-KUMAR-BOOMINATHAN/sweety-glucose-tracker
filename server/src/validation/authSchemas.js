@@ -21,14 +21,12 @@ const registerSchema = z.object({
   inviteCode: z.string().trim().max(200, 'The invite code is not valid.').optional(),
 });
 
-// The email of the doctor a patient wants to share their readings with.
-const shareWithDoctorSchema = z.object({
-  email: z
-    .string({ message: 'Please enter the doctor\'s email.' })
-    .trim()
-    .toLowerCase()
-    .min(1, 'Please enter the doctor\'s email.')
-    .email('Please enter a valid email address.'),
+// The doctor a patient asks to connect with (chosen from the search results, so it is an id).
+const connectRequestSchema = z.object({
+  doctorId: z.coerce
+    .number({ message: 'Please choose a doctor.' })
+    .int('Please choose a doctor.')
+    .positive('Please choose a doctor.'),
 });
 
 const loginSchema = z.object({
@@ -50,4 +48,4 @@ function parseOrThrow(schema, body) {
   return result.data;
 }
 
-module.exports = { registerSchema, loginSchema, shareWithDoctorSchema, parseOrThrow };
+module.exports = { registerSchema, loginSchema, connectRequestSchema, parseOrThrow };

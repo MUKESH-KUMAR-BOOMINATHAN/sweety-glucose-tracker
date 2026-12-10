@@ -2,13 +2,21 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import FormField from './FormField.jsx';
 
-// The patient decides who can see their readings: add a doctor by email, remove them at any time.
+const MIN_SEARCH_LENGTH = 2;
+const SEARCH_DELAY_MS = 300; // wait for a pause in typing, so we do not search on every key
+
+// The patient finds a doctor by name or email, sends a connection request, and the doctor has to
+// accept it. Until then nothing is shared. Accepted doctors can be removed at any time.
 export default function MyDoctors() {
-  const [doctors, setDoctors] = useState(null);
+  const [connections, setConnections] = useState(null); // accepted doctors and pending requests
   const [loadError, setLoadError] = useState(null);
-  const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState(null);
-  const [adding, setAdding] = useState(false);
+
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState(null); // null = not searched yet
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(null);
+
+  const [busyId, setBusyId] = useState(null); // the doctor a request is being sent to or removed
   const [notice, setNotice] = useState(null);
 
   useEffect(() => {
@@ -16,7 +24,7 @@ export default function MyDoctors() {
     api
       .get('/my-doctors')
       .then((result) => {
-        if (!ignore) setDoctors(result.data);
+        if (!ignore) setConnections(result.data);
       })
       .catch((err) => {
         if (!ignore) setLoadError(err.message);
@@ -26,45 +34,88 @@ export default function MyDoctors() {
     };
   }, []);
 
-  async function handleAdd(event) {
-    event.preventDefault();
-    setNotice(null);
-    if (!email.trim()) {
-      setEmailError("Please enter the doctor's email.");
-      return;
+  // Search while typing, after a short pause. The cleanup cancels the timer and ignores a slow answer
+  // that arrives after the person has typed something else.
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < MIN_SEARCH_LENGTH) {
+      setResults(null);
+      setSearching(false);
+      setSearchError(null);
+      return undefined;
     }
 
-    setAdding(true);
+    let ignore = false;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      api
+        .get(`/my-doctors/search?q=${encodeURIComponent(text)}`)
+        .then((result) => {
+          if (ignore) return;
+          setResults(result.data);
+          setSearchError(null);
+        })
+        .catch((err) => {
+          if (!ignore) setSearchError(err.message);
+        })
+        .finally(() => {
+          if (!ignore) setSearching(false);
+        });
+    }, SEARCH_DELAY_MS);
+
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  const setResultStatus = (doctorId, status) =>
+    setResults((current) => current && current.map((d) => (d.id === doctorId ? { ...d, status } : d)));
+
+  async function handleRequest(doctor) {
+    setNotice(null);
+    setSearchError(null);
+    setBusyId(doctor.id);
     try {
-      const doctor = await api.post('/my-doctors', { email: email.trim() });
-      setDoctors((current) => [...current, doctor]);
-      setEmail('');
-      setEmailError(null);
-      setNotice(`${doctor.name} can now see your readings and reports.`);
+      await api.post('/my-doctors', { doctorId: doctor.id });
+      setResultStatus(doctor.id, 'pending');
+      setConnections((current) => [...current, { ...doctor, status: 'pending' }]);
+      setNotice(`Request sent to ${doctor.name}. They can see your readings once they accept.`);
     } catch (err) {
-      setEmailError(err.message);
+      setSearchError(err.message);
     } finally {
-      setAdding(false);
+      setBusyId(null);
     }
   }
 
   async function handleRemove(doctor) {
     setNotice(null);
+    setBusyId(doctor.id);
     try {
       await api.del(`/my-doctors/${doctor.id}`);
-      setDoctors((current) => current.filter((d) => d.id !== doctor.id));
-      setNotice(`${doctor.name} can no longer see your readings.`);
+      setConnections((current) => current.filter((c) => c.id !== doctor.id));
+      setResultStatus(doctor.id, null);
+      setNotice(
+        doctor.status === 'pending'
+          ? `Request to ${doctor.name} cancelled.`
+          : `${doctor.name} can no longer see your readings.`,
+      );
     } catch (err) {
       setLoadError(err.message);
+    } finally {
+      setBusyId(null);
     }
   }
+
+  const connected = (connections || []).filter((c) => c.status === 'accepted');
+  const pending = (connections || []).filter((c) => c.status === 'pending');
 
   return (
     <section className="card" aria-labelledby="doctors-title">
       <h2 id="doctors-title">My doctors</h2>
       <p className="muted">
-        Share your readings and reports with your doctor. They can only view them, never change them, and you can stop
-        sharing at any time. Your doctor needs a doctor account on Sweety.
+        Search for your doctor and send a connection request. Your doctor must accept it before they can see anything. They
+        can only view your readings and reports, never change them, and you can disconnect at any time.
       </p>
 
       {loadError && (
@@ -78,45 +129,104 @@ export default function MyDoctors() {
         </div>
       )}
 
-      {doctors === null && !loadError && <p className="muted">Loading...</p>}
-      {doctors && doctors.length === 0 && <p className="muted">You are not sharing your readings with anyone.</p>}
-      {doctors && doctors.length > 0 && (
-        <ul className="doctor-list">
-          {doctors.map((doctor) => (
-            <li key={doctor.id}>
-              <span>
-                <strong>{doctor.name}</strong> <span className="muted">{doctor.email}</span>
-              </span>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => handleRemove(doctor)}
-                aria-label={`Stop sharing with ${doctor.name}`}
-              >
-                Stop sharing
-              </button>
-            </li>
+      {connections === null && !loadError && <p className="muted">Loading...</p>}
+
+      {connections && (
+        <>
+          <h3>Connected</h3>
+          {connected.length === 0 ? (
+            <p className="muted">You are not connected with any doctor yet.</p>
+          ) : (
+            <ul className="doctor-list" aria-label="Connected doctors">
+              {connected.map((doctor) => (
+                <DoctorRow key={doctor.id} doctor={doctor}>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busyId === doctor.id}
+                    onClick={() => handleRemove(doctor)}
+                    aria-label={`Stop sharing with ${doctor.name}`}
+                  >
+                    Stop sharing
+                  </button>
+                </DoctorRow>
+              ))}
+            </ul>
+          )}
+
+          {pending.length > 0 && (
+            <>
+              <h3>Waiting for the doctor to accept</h3>
+              <ul className="doctor-list" aria-label="Pending requests">
+                {pending.map((doctor) => (
+                  <DoctorRow key={doctor.id} doctor={doctor}>
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={busyId === doctor.id}
+                      onClick={() => handleRemove(doctor)}
+                      aria-label={`Cancel request to ${doctor.name}`}
+                    >
+                      Cancel request
+                    </button>
+                  </DoctorRow>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+
+      <h3>Find a doctor</h3>
+      <div className="share-form">
+        <FormField
+          id="doctorSearch"
+          label="Search by name or email"
+          type="search"
+          autoComplete="off"
+          hint={`Type at least ${MIN_SEARCH_LENGTH} letters.`}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          error={searchError}
+        />
+      </div>
+
+      {searching && <p className="muted">Searching...</p>}
+      {!searching && results && results.length === 0 && (
+        <p className="muted">No doctor found. Check the spelling, or ask your doctor to sign up on Sweety first.</p>
+      )}
+      {results && results.length > 0 && (
+        <ul className="doctor-list" aria-label="Search results">
+          {results.map((doctor) => (
+            <DoctorRow key={doctor.id} doctor={doctor}>
+              {doctor.status === 'accepted' && <span className="status-text">Connected</span>}
+              {doctor.status === 'pending' && <span className="status-text">Request sent</span>}
+              {!doctor.status && (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busyId === doctor.id}
+                  onClick={() => handleRequest(doctor)}
+                  aria-label={`Send request to ${doctor.name}`}
+                >
+                  {busyId === doctor.id ? 'Sending...' : 'Send request'}
+                </button>
+              )}
+            </DoctorRow>
           ))}
         </ul>
       )}
-
-      <form onSubmit={handleAdd} noValidate aria-label="Share with a doctor" className="share-form">
-        <FormField
-          id="doctorEmail"
-          label="Doctor's email"
-          type="email"
-          autoComplete="off"
-          value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setEmailError(null);
-          }}
-          error={emailError}
-        />
-        <button type="submit" className="button" disabled={adding}>
-          {adding ? 'Sharing...' : 'Share with this doctor'}
-        </button>
-      </form>
     </section>
+  );
+}
+
+function DoctorRow({ doctor, children }) {
+  return (
+    <li>
+      <span>
+        <strong>{doctor.name}</strong> <span className="muted">{doctor.email}</span>
+      </span>
+      {children}
+    </li>
   );
 }
