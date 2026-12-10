@@ -17,5 +17,38 @@ services:
       timeout: 5s
       retries: 10
 
+  # The whole app in one container: the API plus the built React app, on http://localhost:4000.
+  #   docker compose up --build
+  # For development you normally run only the database (`docker compose up -d db`) and start the
+  # server and client yourself with npm.
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy # wait until PostgreSQL accepts connections
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      # 'db' is the name of the database service above: containers reach each other by name.
+      DATABASE_URL: postgres://sweety:sweety@db:5432/sweety
+      # A demo value so the project starts with no setup. Use your own long random secret for
+      # anything real (set JWT_SECRET in your shell or in a .env file next to this file).
+      JWT_SECRET: ${JWT_SECRET:-demo-secret-change-me-before-real-use}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+      # This demo is served over plain http://localhost, so the login cookie cannot be "Secure".
+      # Behind HTTPS, remove this line (production then defaults to Secure cookies).
+      COOKIE_SECURE: "false"
+      # Load the demo user and sample readings on every start (safe to repeat).
+      SEED_DEMO_DATA: "true"
+      ALLOW_DEMO_SEED: "true"
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 volumes:
   pgdata:
