@@ -5,15 +5,16 @@ const authService = require('../services/authService');
 const { requireAuth, COOKIE_NAME } = require('../middleware/auth');
 const { registerSchema, loginSchema, parseOrThrow } = require('../validation/authSchemas');
 
-const cookieOptions = {
+// A function (not a constant) so the setting is read each time a cookie is sent.
+const cookieOptions = () => ({
   httpOnly: true, // JavaScript in the page cannot read it (protects against XSS)
   sameSite: 'lax', // not sent on cross-site POSTs (protects against CSRF)
   secure: config.cookieSecure, // HTTPS only in production (see COOKIE_SECURE in config.js)
-};
+});
 
 function setLoginCookie(res, userId) {
   res.cookie(COOKIE_NAME, authService.signToken(userId), {
-    ...cookieOptions,
+    ...cookieOptions(),
     maxAge: authService.TOKEN_TTL_SECONDS * 1000,
   });
 }
@@ -41,7 +42,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 });
 
 router.post('/logout', (req, res) => {
-  res.clearCookie(COOKIE_NAME, cookieOptions);
+  res.clearCookie(COOKIE_NAME, cookieOptions());
   res.status(204).end();
 });
 
