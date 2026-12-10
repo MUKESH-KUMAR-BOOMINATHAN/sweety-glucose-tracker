@@ -24,7 +24,8 @@ readings a day** (one per time slot) and view **daily, month-to-date and monthly
 - **Readings.** Add, view, edit and delete readings (date, time slot, value in mg/dl). The four slots are *Morning (fasting)*, *After breakfast*, *After lunch* and *After dinner*.
 - **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
 - **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
-- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), and Docker (`docker-compose.yml` starts the database *and* the app).
+- **Doctor role (bonus).** A doctor account sees only the patients assigned to them and can open each patient's readings and full report, read-only. See [Doctor role](#doctor-role).
+- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app) and the doctor role.
 
 ## Quick start (Docker, one command)
 
@@ -41,6 +42,8 @@ Then open **http://localhost:4000** and log in with the demo account:
 | Email | `demo@sweety.app` |
 | Password | `Demo@1234` |
 
+A demo doctor is created too. Log in as `doctor@sweety.app` / `Doctor@1234` to see the demo patient's report.
+
 On start the app container applies the database migrations and loads the demo data (safe to repeat).
 Stop with `Ctrl+C`; `docker compose down` removes the containers (the data stays in a Docker volume;
 add `-v` to delete it too).
@@ -52,7 +55,7 @@ add `-v` to delete it too).
 ### 1. Database
 
 ```bash
-docker compose up -d db      # PostgreSQL 16 on localhost:5432
+docker compose up -d db redis   # PostgreSQL 16 on :5432 and Redis on :6379
 docker compose ps            # wait until it says "healthy"
 ```
 
@@ -122,6 +125,7 @@ All variables the server reads are listed, with comments, in [`server/.env.examp
 | `CLIENT_ORIGIN` | no | Address of the React dev server (CORS). |
 | `APP_TIMEZONE` | no (`Asia/Kolkata`) | What "today" means for the future-date rule and reports. |
 | `COOKIE_SECURE` | no | `Secure` flag of the login cookie; defaults to on in production. |
+| `REDIS_URL` | no | Redis address (`redis://localhost:6379`). Empty = run without Redis. |
 | `STATIC_DIR` | no | Folder with the built React app, served when present. |
 | `ALLOW_DEMO_SEED` | no | Lets the seed script run when `NODE_ENV=production`. |
 
@@ -164,6 +168,15 @@ Errors always look like `{ "error": { "message": "...", "field": "email" } }` (`
 `slot` is one of `morning_fasting`, `after_breakfast`, `after_lunch`, `after_dinner`. A reading that belongs to
 someone else returns 404.
 
+### Profile (login required)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/profile` | Your profile `{ birthDate, age, heightCm, weightKg, bmi, targets }`, plus the standard `defaults` and the allowed `rules`. A new user gets empty details and the standard targets. |
+| PUT | `/api/profile` | Save `{ birthDate, heightCm, weightKg, targets }` (200). Every field is optional; a missing target takes its standard value. `targets` holds `veryLow`, `low`, `fastingHigh`, `afterMealHigh`, `veryHigh`, `a1cGoal`, `inTargetGoal`. |
+
+The Reports page uses these targets to decide what counts as low, in target or high.
+
 ### Reports (login required)
 
 `GET /api/reports?date=YYYY-MM-DD` (the date defaults to today and cannot be in the future).
@@ -176,6 +189,31 @@ someone else returns 404.
 
 Each report has `stats: { count, highest, lowest, average }`, with the average rounded to 1 decimal. With no
 readings, `count` is `0` and the other three are `null`, and the UI shows a friendly empty state.
+
+## Doctor role
+
+- A user is a `patient` (default) or a `doctor` (`users.role`). **Sign-up always creates a patient**, even if a role is
+  sent, so nobody can make themselves a doctor.
+- A doctor sees only patients linked to them in the `doctor_patients` table. Anything else is a 404.
+- The demo seed creates `doctor@sweety.app` (password `Doctor@1234`) assigned to the demo patient.
+- To make a real doctor: register normally, then run this from `server/`. There is no admin screen.
+
+```bash
+npm run make-doctor -- doctor@example.com                       # turn an account into a doctor
+npm run make-doctor -- doctor@example.com patient@example.com   # ...and assign that patient
+```
+
+In the app a doctor lands on **My patients**, and opens a patient's report: the same report the patient sees,
+including their own glucose targets. It is read-only.
+
+### Doctor API (doctor login required; patients get 403)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/doctor/patients` | Assigned patients with reading count and last reading date |
+| GET | `/api/doctor/patients/:id` | `{ patient, profile }` (body details and targets) |
+| GET | `/api/doctor/patients/:id/readings?page=&limit=&from=&to=` | The patient's readings, paginated |
+| GET | `/api/doctor/patients/:id/reports?date=` | The patient's daily / month-to-date / previous-month report |
 
 ## Project structure
 
@@ -221,6 +259,9 @@ and the **database** enforces constraints. That is what makes each layer easy to
   "duplicate", so this order shows the message the assignment asks for.
 - **Editing a reading follows the same rules** as creating one, ignoring the reading itself (so changing only its value never
   clashes with its own slot).
+- **Doctors are assigned by an admin command, not by the patient or the doctor.** The assignment does not say how, and letting
+  a doctor add any patient by email would expose other people's health data without consent. A patient-approved invite would be
+  the next step.
 - **Another user's reading returns 404, not 403**, so the app never confirms that it exists.
 - **Emails are case-insensitive** and stored in lower case.
 - **The value may be sent as a number or as a plain digit string** (`145` or `"145"`); decimals such as `145.5` are rejected.
@@ -248,7 +289,7 @@ and the **database** enforces constraints. That is what makes each layer easy to
 - Automated frontend tests (React Testing Library) and CI that runs the test suites on every push.
 - A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
 - TypeScript, an accessibility audit, and a check of the phone layout on real devices.
-- The other bonus tasks: caching reports in Redis, a BullMQ reminder job, and a doctor role.
+- The other bonus tasks: caching reports in Redis and a BullMQ reminder job (Redis is already in `docker-compose.yml`). For the doctor role: patient-approved invites, and an audit log of who viewed a patient's data.
 - Support for mmol/L as well as mg/dl, and per-user time zones.
 
 ## Troubleshooting
