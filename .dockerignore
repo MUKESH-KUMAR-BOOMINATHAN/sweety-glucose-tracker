@@ -1,0 +1,8 @@
+# Keep the image small and never copy secrets or rebuildable folders into it.
+**/node_modules
+**/.env
+.git
+client/dist
+docs
+*.pdf
+*.log
