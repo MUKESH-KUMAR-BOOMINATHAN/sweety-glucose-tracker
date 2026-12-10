@@ -25,7 +25,7 @@ readings a day** (one per time slot) and view **daily, month-to-date and monthly
 - **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
 - **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
 - **Doctor role (bonus).** A doctor account sees only the patients assigned to them and can open each patient's readings and full report, read-only. See [Doctor role](#doctor-role).
-- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role and Redis caching of report results.
+- **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role, Redis caching of report results and a BullMQ daily reminder job.
 
 ## Quick start (Docker, one command)
 
@@ -126,6 +126,7 @@ All variables the server reads are listed, with comments, in [`server/.env.examp
 | `APP_TIMEZONE` | no (`Asia/Kolkata`) | What "today" means for the future-date rule and reports. |
 | `COOKIE_SECURE` | no | `Secure` flag of the login cookie; defaults to on in production. |
 | `REDIS_URL` | no | Redis address (`redis://localhost:6379`). Empty = run without Redis. |
+| `REMINDER_CRON` | no (`0 20 * * *`) | When the daily reminder job runs (cron syntax, in `APP_TIMEZONE`). Needs Redis. |
 | `STATIC_DIR` | no | Folder with the built React app, served when present. |
 | `ALLOW_DEMO_SEED` | no | Lets the seed script run when `NODE_ENV=production`. |
 
@@ -201,6 +202,24 @@ never stale. Other users' caches are untouched.
   `docker exec sweety-redis redis-cli keys '*'`. Editing a reading makes the key disappear.
 - The tests use an in-memory stand-in for Redis (and one that always fails), so they need no Redis.
 
+## Daily reminder job (BullMQ)
+
+A background job that, once a day (default **8 PM** in `APP_TIMEZONE`), finds every patient with **fewer than 4 readings
+today** and writes a log line for each:
+
+```
+[reminder] 2026-10-15: Bala <bala@example.com> has 2/4 readings today.
+[reminder] 2026-10-15: 1 user(s) reminded.
+```
+
+- **How it works:** [BullMQ](https://docs.bullmq.io/) stores the schedule in Redis. The API process registers one repeating
+  job and runs a worker for it (`server/src/jobs/reminders.js`). Restarting the server keeps a single schedule, not one per start.
+- **It needs Redis.** With `REDIS_URL` empty the job is simply not started and the API works as usual.
+- **Doctors are not reminded**, only patients.
+- **Only a log line**, as the assignment suggests. A real version would send an email or push notification at that point.
+- **Try it without waiting for 8 PM:** `npm run remind-now` (from `server/`) runs the check once and prints the lines.
+  To watch the real schedule, start the server with `REMINDER_CRON="* * * * *"` (every minute) and `REDIS_URL` set.
+
 ## Doctor role
 
 - A user is a `patient` (default) or a `doctor` (`users.role`). **Sign-up always creates a patient**, even if a role is
@@ -270,6 +289,8 @@ and the **database** enforces constraints. That is what makes each layer easy to
   "duplicate", so this order shows the message the assignment asks for.
 - **Editing a reading follows the same rules** as creating one, ignoring the reading itself (so changing only its value never
   clashes with its own slot).
+- **The reminder runs once a day at a fixed time for everyone**, in the app's time zone, and counts readings for "today" in that
+  zone. A patient who already logged 4 readings is skipped.
 - **Cache invalidation clears every date of the user, not just the changed one.** A reading can move between dates, and the
   month-to-date and previous-month figures span many dates, so clearing all of a user's reports is the simple, safe choice.
 - **Doctors are assigned by an admin command, not by the patient or the doctor.** The assignment does not say how, and letting
@@ -302,7 +323,7 @@ and the **database** enforces constraints. That is what makes each layer easy to
 - Automated frontend tests (React Testing Library) and CI that runs the test suites on every push.
 - A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
 - TypeScript, an accessibility audit, and a check of the phone layout on real devices.
-- The other bonus tasks: a BullMQ reminder job (Redis is already in `docker-compose.yml`). For the doctor role: patient-approved invites, and an audit log of who viewed a patient's data.
+- The other bonus tasks: a real notification (email or push) in the reminder job, a separate worker process, and per-user reminder times. For the doctor role: patient-approved invites, and an audit log of who viewed a patient's data.
 - Support for mmol/L as well as mg/dl, and per-user time zones.
 
 ## Troubleshooting

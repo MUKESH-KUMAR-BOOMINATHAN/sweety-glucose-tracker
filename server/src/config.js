@@ -33,6 +33,8 @@ module.exports = {
   // Redis (report cache and background jobs). Optional: without it the app still works.
   // Never used in tests: they must not depend on (or fill) a developer's Redis.
   redisUrl: isTest ? '' : process.env.REDIS_URL || '',
+  // When the daily reminder job runs (cron syntax, in APP_TIMEZONE). Default: every day at 8 PM.
+  reminderCron: process.env.REMINDER_CRON || '0 20 * * *',
   // The seed script refuses to run in production unless this is explicitly "true".
   allowDemoSeed: process.env.ALLOW_DEMO_SEED === 'true',
 };

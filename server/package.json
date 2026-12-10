@@ -9,11 +9,13 @@
     "migrate": "node src/db/migrate.js",
     "test": "jest --runInBand",
     "seed": "node src/db/seed.js",
+    "remind-now": "node src/jobs/remindNow.js",
     "make-doctor": "node src/db/makeDoctor.js"
   },
   "type": "commonjs",
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "bullmq": "^6.7.13",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
