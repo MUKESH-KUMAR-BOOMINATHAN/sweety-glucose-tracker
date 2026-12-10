@@ -38,14 +38,22 @@ function gaussian(random) {
 
 const clamp = (value) => Math.min(MAX_VALUE, Math.max(MIN_VALUE, value));
 
+// Each date gets its OWN random stream, started from (seed + the date). So a given date always
+// produces the same readings, whatever range it is generated in. Re-seeding next month or next
+// year therefore keeps every day that is still in range exactly as it was.
+function randomForDate(seed, date) {
+  const random = createRandom(seed + Number(date.replace(/-/g, '')) * 7919);
+  random(); // the first number from a fresh stream is not very random, so discard it
+  return random;
+}
+
 // Returns [{ date, slot, value }] for every date from `from` to `to` (inclusive).
 // The same inputs always give the same output.
 function generateReadings(from, to, seed = 2026) {
-  const random = createRandom(seed);
   const readings = [];
 
   for (const date of eachDate(from, to)) {
-    // Always draw the day-level numbers, so one day's outcome never shifts later days.
+    const random = randomForDate(seed, date);
     const skipDay = random() < SKIPPED_DAY_CHANCE;
     const highDay = random() < HIGH_DAY_CHANCE;
 

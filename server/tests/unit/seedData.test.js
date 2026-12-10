@@ -88,6 +88,24 @@ describe('generateReadings: repeatable', () => {
     expect(longer.filter((r) => r.date <= TO)).toEqual(readings);
   });
 
+  test('a date gives the same readings whatever range it is generated in', () => {
+    // So re-seeding next month keeps every day that is still in range exactly as it was.
+    const later = generateReadings('2026-10-01', TO);
+
+    expect(later).toEqual(readings.filter((r) => r.date >= '2026-10-01'));
+  });
+
+  test('stays the same over time: a known date always produces these exact readings', () => {
+    // A "golden" check. If it fails, the demo data changed. That is fine if you meant to
+    // change the generator; update these numbers then. It stops accidental changes.
+    expect(generateReadings('2026-10-15', '2026-10-15')).toEqual([
+      { date: '2026-10-15', slot: 'morning_fasting', value: 98 },
+      { date: '2026-10-15', slot: 'after_breakfast', value: 159 },
+      { date: '2026-10-15', slot: 'after_lunch', value: 141 },
+      { date: '2026-10-15', slot: 'after_dinner', value: 149 },
+    ]);
+  });
+
   test('an empty range gives no readings', () => {
     expect(generateReadings('2026-10-16', '2026-10-15')).toEqual([]);
   });
