@@ -84,3 +84,23 @@ Make sure `TEST_DATABASE_URL` is set in `server/.env` (see `.env.example`).
 
 Each report has `stats`: `{ count, highest, lowest, average }`. The average is rounded to 1 decimal.
 With no readings, `count` is `0` and the other three are `null` (the UI shows an empty state).
+
+## Demo data (seed script)
+
+```bash
+cd server
+npm run seed
+```
+
+Creates a demo account with realistic readings for the **whole previous month and the current month up to today**, so every report has data on first login.
+
+| | |
+|---|---|
+| Email | `demo@sweety.app` |
+| Password | `Demo@1234` |
+
+- Safe to run as often as you like: it resets the demo user's readings without creating duplicates, and never touches other users' data.
+- The password is stored as a bcrypt hash, like any real account.
+- Most days have all 4 readings; a few have fewer, and some have none, so you can see partial days and the empty state.
+- The data is the same on every run, and a given date always gets the same readings.
+- It refuses to run when `NODE_ENV=production`.
