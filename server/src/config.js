@@ -30,6 +30,8 @@ module.exports = {
     : process.env.NODE_ENV === 'production',
   // Folder holding the built React app. When it exists, the server serves it too (Docker).
   staticDir: process.env.STATIC_DIR || path.join(__dirname, '..', 'public'),
+  // Redis (report cache and background jobs). Optional: without it the app still works.
+  redisUrl: process.env.REDIS_URL || '',
   // The seed script refuses to run in production unless this is explicitly "true".
   allowDemoSeed: process.env.ALLOW_DEMO_SEED === 'true',
 };

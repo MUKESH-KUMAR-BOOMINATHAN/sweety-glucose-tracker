@@ -17,6 +17,18 @@ services:
       timeout: 5s
       retries: 10
 
+  # Redis: report cache and background jobs. Optional: the app works without it.
+  redis:
+    image: redis:7-alpine
+    container_name: sweety-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # The whole app in one container: the API plus the built React app, on http://localhost:4000.
   #   docker compose up --build
   # For development you normally run only the database (`docker compose up -d db`) and start the
@@ -26,6 +38,8 @@ services:
     depends_on:
       db:
         condition: service_healthy # wait until PostgreSQL accepts connections
+      redis:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: "4000"
@@ -33,6 +47,7 @@ services:
       DATABASE_URL: postgres://sweety:sweety@db:5432/sweety
       # A demo value so the project starts with no setup. Use your own long random secret for
       # anything real (set JWT_SECRET in your shell or in a .env file next to this file).
+      REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-demo-secret-change-me-before-real-use}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
       # This demo is served over plain http://localhost, so the login cookie cannot be "Secure".
