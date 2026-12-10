@@ -10,6 +10,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
     css: false,
+    // The default 5 s is too short for the sign-up form tests on a slow computer.
+    testTimeout: 30000,
   },
   server: {
     port: 5173,

@@ -5,6 +5,7 @@ import { fetchAllReadings } from '../api/readings.js';
 import DayGrid from '../components/DayGrid.jsx';
 import FormField from '../components/FormField.jsx';
 import Observations from '../components/Observations.jsx';
+import PeriodReports from '../components/PeriodReports.jsx';
 import RangeBar, { RangeLegend } from '../components/RangeBar.jsx';
 import SlotBreakdown from '../components/SlotBreakdown.jsx';
 import SummaryTiles from '../components/SummaryTiles.jsx';
@@ -126,7 +127,7 @@ export default function ReportsPage({ patientId = null }) {
         </FormField>
         <FormField
           id="reportDate"
-          label="Ending on"
+          label="Report date"
           type="date"
           max={today}
           value={endDate}
@@ -151,6 +152,9 @@ export default function ReportsPage({ patientId = null }) {
           </button>
         </div>
       )}
+
+      {/* The three standard reports for the chosen date (daily, month-to-date, previous month). */}
+      {!dateError && <PeriodReports date={endDate} basePath={base || ''} reloadKey={reloadKey} />}
 
       {loading && !report && <p className="muted">Loading report...</p>}
 

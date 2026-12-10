@@ -23,7 +23,7 @@ readings a day** (one per time slot) and view **daily, month-to-date and monthly
 - **Sign up and log in.** Passwords are hashed with bcrypt. The login token is a JWT in an httpOnly cookie. Each user sees only their own readings.
 - **Readings.** Add, view, edit and delete readings (date, time slot, value in mg/dl). The four slots are *Morning (fasting)*, *After breakfast*, *After lunch* and *After dinner*.
 - **Validation** with clear messages, checked in the browser, on the server and by the database (see [Validation rules](#validation-rules)).
-- **Reports.** Highest, lowest, average (1 decimal) and count for the **Daily**, **Month-to-date** and **Previous month** periods, with a friendly empty state. The daily report lists each reading with its slot.
+- **Reports.** The Reports page opens with the three required reports for the chosen date: **Daily**, **Month-to-date** and **Previous month**. Each shows the highest, lowest, average (1 decimal) and number of readings, with a friendly empty state, and the daily report lists each reading with its slot. Below them is a longer clinical summary (key findings, time-of-day breakdown, trend chart, day-by-day grid, print/save as PDF).
 - **Doctor role (bonus).** Doctors sign up in the app with a secret invite code. Patients find a doctor by search and send a connection request; the doctor must accept it. A doctor sees only accepted patients, read-only. See [Doctor role](#doctor-role).
 - **Bonus tasks done:** pagination on `GET /readings`, a line chart of the month (Recharts), Docker (`docker-compose.yml` starts the database, Redis *and* the app), the doctor role, Redis caching of report results and a BullMQ daily reminder job and React Testing Library tests for the reading form.
 
@@ -144,6 +144,7 @@ All variables the server reads are listed, with comments, in [`server/.env.examp
 | `APP_TIMEZONE` | no (`Asia/Kolkata`) | What "today" means for the future-date rule and reports. |
 | `COOKIE_SECURE` | no | `Secure` flag of the login cookie; defaults to on in production. |
 | `DOCTOR_INVITE_CODE` | for doctor sign-up | Secret code that lets a doctor sign up. Empty = doctor sign-up is off. |
+| `SEED_DEMO_DATA` | Docker only | When `true`, the container loads the demo data on start (set in `docker-compose.yml`). |
 | `REDIS_URL` | no | Redis address (`redis://localhost:6379`). Empty = run without Redis. |
 | `REMINDER_CRON` | no (`0 20 * * *`) | When the daily reminder job runs (cron syntax, in `APP_TIMEZONE`). Needs Redis. |
 | `STATIC_DIR` | no | Folder with the built React app, served when present. |
@@ -290,27 +291,31 @@ glucose targets. It is read-only.
 
 ```
 .
-├── docker-compose.yml        # PostgreSQL, and the whole app (docker compose up --build)
+├── docker-compose.yml        # PostgreSQL, Redis, and the whole app (docker compose up --build)
 ├── Dockerfile                # builds the React app, then serves it from the API
+├── docs/screenshots/         # screenshots of the app
 ├── server/                   # Node.js + Express API
 │   ├── src/
 │   │   ├── app.js            # builds the Express app (middleware, routes)
-│   │   ├── server.js         # starts it
+│   │   ├── server.js         # starts it (and the reminder worker when Redis is configured)
 │   │   ├── config.js         # reads and checks environment variables
-│   │   ├── routes/           # HTTP only: auth, readings, reports, health
+│   │   ├── routes/           # HTTP only: auth, readings, reports, profile, doctor, my-doctors, health
 │   │   ├── validation/       # input rules and their exact messages (zod)
 │   │   ├── services/         # business rules and SQL
-│   │   ├── middleware/       # requireAuth, error handler
+│   │   ├── middleware/       # requireAuth, requireDoctor / requirePatient, error handler
+│   │   ├── cache/            # optional Redis report cache
+│   │   ├── jobs/             # BullMQ daily reminder job
 │   │   ├── utils/            # AppError, date helpers
-│   │   └── db/               # connection pool, migrations, seed script
+│   │   └── db/               # connection pool, migrations (001-004), seed, make-doctor
 │   └── tests/                # Jest: unit/ and integration/
 └── client/                   # React app (Vite)
+    ├── scripts/              # run-vitest.mjs (starts the tests; see Frontend tests)
     └── src/
         ├── api/              # the only code that talks to the server
         ├── context/          # who is logged in
-        ├── components/       # forms, tables, chart, navigation
-        ├── pages/            # login, register, readings, reports
-        └── utils/            # validation and date helpers
+        ├── components/       # forms, tables, charts, report pieces, navigation (+ their *.test.jsx)
+        ├── pages/            # login, register, readings, reports, profile, doctor pages
+        └── utils/            # validation, date and report helpers
 ```
 
 The server keeps three layers apart on purpose: **routes** know about HTTP, **services** know about rules and SQL,

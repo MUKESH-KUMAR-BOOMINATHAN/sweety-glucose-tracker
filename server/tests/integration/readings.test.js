@@ -428,3 +428,14 @@ describe('database constraints (the safety net behind the API rules)', () => {
     }
   });
 });
+
+describe('GET /api/readings with an absurd page number', () => {
+  beforeEach(resetDb);
+
+  test('is a clear 400, not a server error', async () => {
+    const { agent } = await registerAndLogin();
+    const res = await agent.get('/api/readings?page=99999999999999999999').expect(400);
+    expect(res.body.error.message).toBe('page is too large.');
+    await agent.get('/api/readings?page=1000000').expect(200); // the largest allowed page just returns nothing
+  });
+});

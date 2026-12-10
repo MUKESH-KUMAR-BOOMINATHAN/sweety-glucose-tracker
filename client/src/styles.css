@@ -1088,3 +1088,50 @@ h2 {
   display: flex;
   gap: 0.5rem;
 }
+
+/* The three standard reports: daily, month-to-date, previous month */
+.period-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+.period-card {
+  border: 1px solid var(--color-border, #e3e6ec);
+  border-radius: 10px;
+  padding: 16px;
+}
+.period-card h3 {
+  margin: 0;
+}
+.period-range {
+  margin: 2px 0 12px;
+  font-size: 0.9rem;
+}
+.period-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+.period-stats dt {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+.period-stats dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.empty-note {
+  margin: 0;
+  color: var(--color-muted);
+}
+.period-readings-title {
+  margin: 0 0 8px;
+}
+@media (max-width: 760px) {
+  .period-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -52,7 +52,10 @@ const positiveInt = (label) =>
 
 const listQuerySchema = z
   .object({
-    page: positiveInt('page').default(1),
+    // An absurd page number would overflow the database's number type (a 500), so cap it.
+    page: positiveInt('page')
+      .refine((n) => n <= 1_000_000, 'page is too large.')
+      .default(1),
     limit: positiveInt('limit')
       .refine((n) => n <= 100, 'limit cannot be more than 100.')
       .default(20),
