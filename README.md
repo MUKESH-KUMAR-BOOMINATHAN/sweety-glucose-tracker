@@ -247,6 +247,14 @@ today** and writes a log line for each:
   admin sets the code in `DOCTOR_INVITE_CODE` and gives it only to real doctors. With no code configured, doctor sign-up is
   switched off. A wrong or missing code gets the same 403 and creates nothing, and the code is checked before the email, so it
   cannot be used to find out which emails are registered. Sign-up and login are rate limited against code guessing.
+- **How an administrator invites a doctor.** There is one shared invite code per deployment, and nothing is generated per doctor.
+  1. Pick a long random secret and set it as `DOCTOR_INVITE_CODE` (in `server/.env`, or in the shell or a `.env` file next to
+     `docker-compose.yml`), then restart the server. The code never leaves the server.
+  2. Give that code privately to each real doctor. They tick **I am a doctor** on the Sign up page and enter it.
+  3. To stop new doctors signing up, empty the value or change it. Doctors who already have accounts are not affected.
+  4. For a doctor who already has a normal account, use the admin shortcut `npm run make-doctor` (below), which needs no code.
+  Not built: per-doctor referral codes, so the app does not record which doctor referred which. The admin knows who was given
+  the code. See *Decisions and trade-offs* for why, and what a larger deployment would add.
 - **Connecting is a two-step request, so both sides agree.**
   1. The patient opens **Profile > My doctors**, types a doctor's name or email in the **search bar** and presses **Send request**.
      (Search results show only a masked email such as `r***@mail.com`, and only doctors are ever listed.)
@@ -343,6 +351,9 @@ and the **database** enforces constraints. That is what makes each layer easy to
   doctors get accounts. A public "I am a doctor" button would let anyone read patient data, so a secret code (set by the
   administrator) guards it, and a doctor only sees patients who sent a request that the doctor accepted. This is simple and safe for a small
   deployment; a larger one would verify doctors individually (see below).
+  Likewise, there are no per-doctor referral codes: one shared code is simple to run and enough for a small deployment, but it
+  cannot show who referred whom. A larger deployment could issue a code per doctor (a `referral_code` and a `referred_by` column
+  on `users`, checked at sign-up) to track referrals and to revoke one doctor's invitation without affecting the others.
 - **Another user's reading returns 404, not 403**, so the app never confirms that it exists.
 - **Emails are case-insensitive** and stored in lower case.
 - **The value may be sent as a number or as a plain digit string** (`145` or `"145"`); decimals such as `145.5` are rejected.
@@ -363,16 +374,40 @@ and the **database** enforces constraints. That is what makes each layer easy to
 - **The chart is colour-blind safe** (the palette was validated) and has a table view, because some of its colours have low
   contrast on white.
 
-### What I would improve with more time
+### Roadmap: what would make Sweety more useful
 
-- Refresh tokens or revocable sessions, account lockout, email verification and password reset.
-- Lock the day's readings inside a transaction for stricter concurrency (the database `UNIQUE` rule already prevents duplicates).
-- More frontend tests (the report page, login and sign-up, the doctor pages) and CI that runs both test suites on every push.
-- A server endpoint that returns a month's chart series in one request, instead of fetching readings in pages of 100.
-- TypeScript, an accessibility audit, and a check of the phone layout on real devices.
-- The other bonus tasks: a real notification (email or push) in the reminder job, a separate worker process, and per-user reminder times. For the doctor role: a single-use invite per doctor and a check of their medical licence instead of one shared code, doctors
-  also being able to invite a patient (the patient approving), notifications for new requests, and an audit log of who viewed a patient's data.
-- Support for mmol/L as well as mg/dl, and per-user time zones.
+These are the next steps that would help patients and their doctors most, in the order I would do them. None of them are built yet.
+
+**1. Food and lifestyle logging, so the numbers have a reason**
+- Log a meal against a reading: a photo or short note, plus an optional carbohydrate estimate. Today the app shows *that* lunch readings run high, but not *why*.
+- Quick-pick lists of common foods and portions, so logging takes seconds. Also optional tags for exercise, illness, stress and missed medication.
+- Diet insights in the report, worked out from the log: for example "readings after rice-based dinners average 38 mg/dl higher than after roti-based ones", or "your after-breakfast readings are lowest on days you walked". These are patterns in the patient's own data, shown as observations, not rules.
+- A weekly summary that picks **one** realistic goal for the coming week (for example "log lunch on 5 days" or "swap one sugary drink"), rather than a long list of advice.
+
+**2. Better reports for the doctor**
+- Weekly and monthly summary emails or PDFs sent to the doctor before an appointment, so the visit starts from the data.
+- A **pattern view**: all readings of one time slot laid over a typical day, to show when highs and lows cluster, plus flags for repeated lows at the same time of day.
+- Notes the patient can attach to a period ("travelling", "new medicine from 3 Nov"), shown on the chart so a change in readings can be explained.
+- Report tips for the patient: what is missing (no fasting readings for 4 days), and how complete logging makes the doctor's review more useful.
+
+**3. Hospital and clinic integration**
+- Export readings as **HL7 FHIR** `Observation` resources (blood glucose, LOINC `2339-0`) with a matching `Patient`, so a hospital system can import them. This is the standard most hospital software already understands.
+- A patient-approved "share with my hospital" step, reusing the existing connect-and-accept flow, with an audit log of who viewed or exported what.
+- Look at India's **ABDM / ABHA** health-record network for linking to a patient's existing records, and a CSV/PDF fallback for clinics that cannot take FHIR.
+- Before any of this handles real patient data: a privacy review, encryption at rest, and a retention and deletion policy.
+
+**4. An assistant for the patient (an AI agent, with limits)**
+- Answers questions about the patient's own data in plain language ("why was Tuesday high?", "how did this month compare with last?") by reading their readings and food log.
+- Drafts the pre-appointment summary for the patient to review and send, and suggests what to ask the doctor.
+- Nudges that fit the patient: a reminder at the time they usually forget to log, and a gentle prompt after a very low or very high reading to recheck and, if it persists, contact their doctor.
+- **Safety rules it must follow:** it never gives a diagnosis, never suggests changing a medicine or insulin dose, and shows the readings behind every statement. Anything serious is passed to the patient's doctor. A doctor can review what it said.
+
+**5. Everyday improvements**
+- A real reminder (push or WhatsApp/SMS) in place of today's log line, at a time each patient chooses.
+- Support for **mmol/L** as well as mg/dl, and per-user time zones.
+- Streaks and a calm weekly progress card (days logged, time in target compared with last week) to keep logging a habit.
+- Optional import from a glucose meter or phone health app, so readings do not have to be typed.
+- Lower-effort basics: password reset and email verification, more frontend tests, and a one-request chart endpoint to replace paging through readings.
 
 ## Troubleshooting
 
