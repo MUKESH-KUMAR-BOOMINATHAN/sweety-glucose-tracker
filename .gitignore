@@ -17,5 +17,5 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# personal interview-prep material (not part of the submission)
-Sweety_Tech_Prep_Guide.pdf
+# private notes and exported documents (not part of the submission)
+*.pdf
